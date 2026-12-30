@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>3D化学実験室 - リアル試薬計量・希釈・中和滴定</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./mobile.css" />
+</head>
+<body>
+  <button id="muteBtn" type="button" title="音声 ON / OFF">🔊</button>
+  <div id="crosshair"></div>
+  <div id="hoverLabel"></div>
+  <div id="labToast">引き出しA・Bから必要な器具を設置してください</div>
+
+  <!-- 常に右上へ出すガイド（2行折り返し対応） -->
+  <div id="nextGuideWrap">
+    <div id="nextGuideBar">
+      <span id="nextGuideText">必要な器具を設置する</span>
+      <button id="nextGuideToggleBtn" type="button">詳細 ▾</button>
+    </div>
+    <div id="nextGuideDetail"></div>
+  </div>
+
+  <div id="hud">
+    <b>WASD / 矢印キー</b>：移動<br>
+    <b>マウス（またはドラッグ）</b>：視点移動（<b>ESC</b> で解除）<br>
+    <b>Space / Shift</b>：しゃがむ・立つ<br>
+    <b>中央手前のドラフト前</b>で <b>Enter</b>：滴定・希釈する<br>
+    <b>右のドラフト前</b>で <b>Enter</b>：ビーカーで試薬を計量する
+  </div>
+
+  <div id="heldHud">手持ち：なし</div>
+  <div id="prompt"><kbd>Enter</kbd><span id="promptText">自分のドラフトで滴定する</span></div>
+
+  <div id="labUI" class="modeUI">
+    <button class="endScoreBtn" id="endExperimentBtn">👨‍🏫 先生を呼ぶ（終了）</button>
+    <div class="modeHeader">
+      <button class="subBtn" id="openDrawerABtn">🗄️ 引き出しA（小物）</button>
+      <button class="subBtn" id="openDrawerBBtn">🗄️ 引き出しB（ガラス・器具）</button>
+      <button class="subBtn" id="exitDripViewBtn" style="display:none;">🔙 全体視点に戻る</button>
+      <button class="exitBtn" id="exitLabBtn">ドラフトから離れる (Esc)</button>
+    </div>
+
+    <div id="buretteScaleHud">
+      <div class="scaleTitle">
+        <span>ビュレット目盛り</span>
+        <span id="scaleCloseBtn" style="cursor:pointer;color:#94a3b8;">✕</span>
+      </div>
+      <div class="scaleReadout" id="scaleReadoutText">滴下: 0.00 mL</div>
+      <div class="scaleStatus" id="buretteValveStatus">コック: 閉 (0°)</div>
+      <div class="scaleTrackWrap">
+        <div class="scaleLiquid" id="scaleLiquidBar" style="height:0%;"></div>
+        <div class="scaleTicks" id="scaleTicksContainer"></div>
+      </div>
+      <div class="scaleQuickRow">
+        <button class="scaleQuickBtn" id="dropOneBtn" type="button">💧 1滴</button>
+        <button class="scaleQuickBtn" id="dropHalfBtn" type="button">💧 半滴</button>
+        <button class="scaleQuickBtn closeBtn" id="closeValveBtn" type="button">■ 閉</button>
+      </div>
+      <div class="scaleHint">
+        上下ドラッグ: 開度を調整（キープ）<br>
+        開時クリック/Space: 即・全閉<br>
+        閉時クリック/Space: 1滴 / H: 半滴
+      </div>
+    </div>
+
+    <div id="vesselActionBar">
+      <button class="pickBtn pickAcid" id="holdBeakerBtn" style="display:none;">塩酸用ビーカーを持つ</button>
+      <button class="pickBtn pickBase" id="holdNaohBeakerBtn" style="display:none;">NaOH用ビーカーを持つ</button>
+      <button class="subBtn" id="closeVesselBarBtn">閉じる</button>
+    </div>
+  </div>
+
+  <div id="drawerUI">
+    <div class="drawerPanel">
+      <h2 id="drawerTitle">🗄️ 引き出しA（小物）</h2>
+      <p id="drawerDesc">クリックした器具は1個ずつでも、まとめてでも設置できます。使わないものを押すと先生に注意されます。</p>
+
+      <div class="drawerTabs">
+        <button class="drawerTab active" id="tabDrawerA">引き出しA（小物）</button>
+        <button class="drawerTab" id="tabDrawerB">引き出しB（ガラス・器具）</button>
+      </div>
+
+      <div class="drawerGrid" id="drawerGridA">
+        <button class="drawerItem" data-item="pipette10">10 mL ホールピペット<br><small>塩酸 10.0 mL を正確に採取</small></button>
+        <button class="drawerItem" data-item="pipette20">20 mL ホールピペット<br><small>希釈塩酸をマイヤーへ移送</small></button>
+        <button class="drawerItem" data-item="stirbar">攪拌子（マグネットバー）<br><small>フラスコ内で回転させて攪拌</small></button>
+        <button class="drawerItem indicatorItem" data-item="pp_dropper">🧴 フェノールフタレイン<br><small>（ドロッパーボトル）</small></button>
+        <button class="drawerItem" data-item="pour_funnel">漏斗（ろうと）<br><small>ビュレットにNaOHを入れる用</small></button>
+        <button class="drawerItem dummy" data-item="spatula">スパチュラ<br><small>粉末試薬をすくう金属さじ</small></button>
+        <button class="drawerItem dummy" data-item="pipette_dropper">スポイト（予備）<br><small>ガラス製・ゴム球付き</small></button>
+      </div>
+
+      <div class="drawerGrid" id="drawerGridB" style="display:none;">
+        <button class="drawerItem" data-item="stirrer">マグネチックスターラー<br><small>攪拌子を回す土台</small></button>
+        <button class="drawerItem" data-item="burette">ビュレット</button>
+        <button class="drawerItem" data-item="vol_flask100">100 mL メスフラスコ<br><small>標線まで希釈するガラス器</small></button>
+        <button class="drawerItem" data-item="flask100">マイヤーフラスコ 100 mL（固定）</button>
+        <button class="drawerItem" data-item="beaker100">ビーカー 100 mL（塩酸用・運搬可）</button>
+        <button class="drawerItem" data-item="beaker_naoh">ビーカー 100 mL（NaOH用・運搬可）</button>
+        <button class="drawerItem dummy" data-item="funnel">滴下漏斗</button>
+        <button class="drawerItem dummy" data-item="round50">ナスフラスコ 50 mL</button>
+        <button class="drawerItem dummy" data-item="round100">ナスフラスコ 100 mL</button>
+      </div>
+
+      <div class="drawerActions">
+        <button class="drawerAction secondary" id="closeDrawerBtn">引き出しを閉じる</button>
+        <button class="drawerAction" id="installEquipmentBtn" disabled>選んだ器具をドラフトに置く</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmCallModal" class="evalOverlay" style="display: none;">
+    <div class="confirmCard">
+      <h3>先生を呼びますか？</h3>
+      <p>先生を呼ぶと実験は終了し、そのまま採点に移ります。<br>（呼び出したあとは操作に戻れません）</p>
+      <div class="confirmActions">
+        <button id="confirmCallCancelBtn" class="evalBtnSub">まだ続ける</button>
+        <button id="confirmCallYesBtn" class="evalBtnPrimary">先生を呼ぶ</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="scoreModal" class="evalOverlay" style="display: none;">
+    <div class="reportSheet">
+      <div class="reportHeader">
+        <div>
+          <div class="reportSub">有機・基礎化学実験 評価シート</div>
+          <h2 class="reportTitle">中和滴定 採点結果</h2>
+        </div>
+        <div id="scoreStamp" class="gradeStamp">優</div>
+      </div>
+
+      <div class="teacherCommentBox">
+        <div class="teacherSpeaker">先生</div>
+        <p id="teacherEvalComment"></p>
+      </div>
+
+      <div class="reportScoreRow">
+        <span class="reportScoreLabel">総合評価</span>
+        <span id="scoreTotalText" class="reportScoreValue">100 / 100 点</span>
+      </div>
+
+      <ul id="scoreBreakdownList" class="reportBreakdown"></ul>
+
+      <div class="reportFooter">
+        <button id="resetLabBtn" class="evalBtnPrimary">もう一度実験する</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="colleagueWarning">
+    <div class="warningBubble" id="warningText">
+      それは使わないよ！
+      <small id="warningSubText">先生が注意しています</small>
+    </div>
+  </div>
+
+  <div id="reagentUI" class="modeUI">
+    <div class="modeHeader" style="border-color: rgba(250, 204, 21, 0.7);">
+      <span id="reagentTitle">💧 計量する試薬を選んでください</span>
+      <button class="subBtn" id="backSelectBtn" style="display:none;">トレイ選択に戻る</button>
+      <button class="subBtn" id="meniscusBtn" style="display:none;">目盛りを水平に見る (M)</button>
+      <button class="exitBtn" id="exitReagentBtn">ドラフトから離れる (Esc)</button>
+    </div>
+
+    <div id="reagentGuide">
+      <div id="traySelectRow">
+        <button class="pickBtn pickAcid" id="pickAcidBtn">塩酸を計量する</button>
+        <button class="pickBtn pickBase" id="pickBaseBtn">NaOHを計量する</button>
+        <button class="pickBtn pickTransfer" id="placeVesselBtn" style="display:none;">ビーカーを置く</button>
+        <button class="pickBtn pickWaste" id="discardModeBtn" style="display:none;">捨てる</button>
+        <button class="pickBtn pickTransfer" id="bringBackBtn" style="display:none;">ビーカーを持って自分のドラフトへ戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <h1>化学実験室（ドラフト3×3・ビーカー運搬・100mL希釈・中和滴定）</h1>
+    <p>画面をクリックして一人称視点を開始します<br>塩酸・NaOHともにビーカーで計量して運び、ドラッグで傾けて移しながら100mL希釈・中和滴定を行います</p>
+    <button id="startBtn">実験室に入る</button>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
