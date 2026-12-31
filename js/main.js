@@ -271,7 +271,6 @@ const ui = {
   scaleLiquidBar: byId('scaleLiquidBar'),
   scaleTicksContainer: byId('scaleTicksContainer'),
   scaleCloseBtn: byId('scaleCloseBtn'),
-  buretteValveStatus: byId('buretteValveStatus'),
   exitDripViewBtn: byId('exitDripViewBtn'),
 
   openDrawerABtn: byId('openDrawerABtn'),
@@ -339,21 +338,6 @@ function updateBuretteScaleHud() {
   }
   if (ui.scaleLiquidBar) {
     ui.scaleLiquidBar.style.height = `${(remain / BURETTE_MAX_ML) * 100}%`;
-  }
-  if (ui.buretteValveStatus) {
-    const open = titrationState.valveOpenness;
-    const deg = Math.round(open * 90);
-    let modeLabel = '閉';
-    let color = '#94a3b8';
-    if (open >= 0.62) {
-      modeLabel = '連続流';
-      color = '#f97316';
-    } else if (open >= 0.04) {
-      modeLabel = 'ポタポタ';
-      color = '#38bdf8';
-    }
-    ui.buretteValveStatus.textContent = `コック: ${modeLabel} (${deg}°)`;
-    ui.buretteValveStatus.style.color = color;
   }
 }
 
