@@ -983,16 +983,28 @@ function createVolumetricPipette(capacityMl, bandColor) {
   const label = `${capacityMl}mL ホールピペット（クリックで操作 / 横へドラッグで運ぶ）`;
   const markY = 0.27;
 
-  const pts = [
-    new THREE.Vector2(0.0022, 0.0),
-    new THREE.Vector2(0.0042, 0.03),
-    new THREE.Vector2(0.0042, 0.125),
-    new THREE.Vector2(0.011, 0.145),
-    new THREE.Vector2(0.0145, 0.17),
-    new THREE.Vector2(0.011, 0.195),
-    new THREE.Vector2(0.0042, 0.215),
-    new THREE.Vector2(0.0042, 0.34)
-  ];
+  const is20 = capacityMl === 20;
+  const pts = is20
+    ? [
+        new THREE.Vector2(0.0022, 0.0),
+        new THREE.Vector2(0.0045, 0.03),
+        new THREE.Vector2(0.0045, 0.105),
+        new THREE.Vector2(0.0155, 0.132),
+        new THREE.Vector2(0.0195, 0.168),
+        new THREE.Vector2(0.0155, 0.204),
+        new THREE.Vector2(0.0045, 0.230),
+        new THREE.Vector2(0.0045, 0.34)
+      ]
+    : [
+        new THREE.Vector2(0.0022, 0.0),
+        new THREE.Vector2(0.0040, 0.03),
+        new THREE.Vector2(0.0040, 0.134),
+        new THREE.Vector2(0.0088, 0.152),
+        new THREE.Vector2(0.0108, 0.170),
+        new THREE.Vector2(0.0088, 0.188),
+        new THREE.Vector2(0.0040, 0.206),
+        new THREE.Vector2(0.0040, 0.34)
+      ];
   const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), glassMat);
   body.renderOrder = 3;
   body.userData = { labRole: role, label };
@@ -1278,7 +1290,7 @@ function createFumeHood(x, z, type = 'other') {
   g.add(backWall, leftSide, rightSide, topHood, sash);
 
   if (type === 'mine' || type === 'reagent') {
-    const badgeText = type === 'mine' ? '自分のドラフト' : '試薬保管庫';
+    const badgeText = type === 'mine' ? '自分のドラフト' : '試薬ドラフト';
     const badgeBg = type === 'mine' ? '#0369a1' : '#b45309';
     const badge = new THREE.Mesh(
       new THREE.PlaneGeometry(0.78, 0.19),
@@ -2233,6 +2245,26 @@ function createTitrationSetup(x, y, z) {
     }
   });
 
+  const pipette10Plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.13, 0.052),
+    new THREE.MeshBasicMaterial({ map: createLabelTexture('10 mL', '#e0f2fe', '#0369a1') })
+  );
+  pipette10Plate.rotation.x = -Math.PI / 2;
+  pipette10Plate.position.set(0.63, 0.004, 0.20);
+  pipette10Plate.visible = false;
+  pipette10Plate.userData = { labRole: 'pipette10', label: '10mL ホールピペット' };
+  labClickableMeshes.push(pipette10Plate);
+
+  const pipette20Plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.13, 0.052),
+    new THREE.MeshBasicMaterial({ map: createLabelTexture('20 mL', '#fef9c3', '#a16207') })
+  );
+  pipette20Plate.rotation.x = -Math.PI / 2;
+  pipette20Plate.position.set(0.63, 0.004, 0.27);
+  pipette20Plate.visible = false;
+  pipette20Plate.userData = { labRole: 'pipette20', label: '20mL ホールピペット' };
+  labClickableMeshes.push(pipette20Plate);
+
   const ppHomePos = new THREE.Vector3(0.22, 0, 0.05);
   const ppObj = createRealisticPhenolphthaleinBottle();
   const ppGroup = ppObj.group;
@@ -2275,6 +2307,8 @@ function createTitrationSetup(x, y, z) {
     washBottleGroup,
     pipette10Group,
     pipette20Group,
+    pipette10Plate,
+    pipette20Plate,
     ppGroup,
     beakerGroup,
     naohBeakerGroup,
@@ -2291,6 +2325,8 @@ function createTitrationSetup(x, y, z) {
     washBottleHomePos,
     pipette10Group,
     pipette20Group,
+    pipette10Plate,
+    pipette20Plate,
     flaskLiq,
     flaskLiqMat,
     flaskSurfaceRing,
