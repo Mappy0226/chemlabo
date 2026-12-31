@@ -30,7 +30,6 @@ export const appState = {
   isDraggingLook: false,
   lastLookX: 0,
   lastLookY: 0,
-  isCrouching: false,
   beakerLocation: 'mine', // 'mine' | 'reagent' | 'hand'
   naohBeakerLocation: 'mine', // 'mine' | 'reagent' | 'hand'
   heldVessel: null, // null | 'beaker' | 'beaker_naoh'
@@ -170,7 +169,6 @@ export function resetAllLabState() {
   appState.isPouring = false;
   appState.isDripping = false;
   appState.isDiscardMode = false;
-  appState.isCrouching = false;
   appState.beakerLocation = 'mine';
   appState.naohBeakerLocation = 'mine';
   appState.heldVessel = null;
