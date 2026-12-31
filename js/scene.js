@@ -1252,42 +1252,147 @@ function createWasteTank(title, bg, fg, role) {
   return g;
 }
 
+const hoodSharedMats = {
+  counter: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.12 }),
+  cabinet: new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.62, metalness: 0.08 }),
+  drawerFace: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.52, metalness: 0.10 }),
+  drawerEdge: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, metalness: 0.25 }),
+  kickplate: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 }),
+  handle: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.22 }),
+  frame: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.55, roughness: 0.35 }),
+  panel: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.3 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.14, roughness: 0.06 }),
+  lamp: new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+  ledGreen: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+  ledRed: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+  propGlass: new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.36, roughness: 0.08 }),
+  propAmber: new THREE.MeshStandardMaterial({ color: 0x6b2c0c, roughness: 0.25, metalness: 0.05 }),
+  propMetal: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.3 }),
+  propBlue: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 }),
+  propRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
+};
+const drawerTagATex = createLabelTexture('引き出しA', '#e0f2fe', '#0369a1');
+const drawerTagBTex = createLabelTexture('引き出しB', '#fef3c7', '#92400e');
+
 function createFumeHood(x, z, type = 'other') {
   const g = new THREE.Group();
-  const counterMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.12 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.55, roughness: 0.35 });
   const accentMat = new THREE.MeshStandardMaterial({
     color: type === 'mine' ? 0x0284c7 : type === 'reagent' ? 0xd97706 : 0x64748b,
     roughness: 0.45
   });
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xbae6fd,
-    transparent: true,
-    opacity: 0.14,
-    roughness: 0.06
-  });
 
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.91, 0.92), counterMat);
-  counter.position.set(0, 0.455, 0);
-  counter.castShadow = true;
-  counter.receiveShadow = true;
-  g.add(counter);
+  // 天板＋下台キャビネット
+  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.78, 0.88), hoodSharedMats.cabinet);
+  cabBody.position.set(0, 0.47, -0.01);
+  cabBody.castShadow = true;
+  cabBody.receiveShadow = true;
+  g.add(cabBody);
 
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.03, 0.93), accentMat);
+  const kick = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.08, 0.80), hoodSharedMats.kickplate);
+  kick.position.set(0, 0.04, -0.03);
+  g.add(kick);
+
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.05, 0.92), hoodSharedMats.counter);
+  counterTop.position.set(0, 0.885, 0);
+  counterTop.castShadow = true;
+  counterTop.receiveShadow = true;
+  g.add(counterTop);
+
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.024, 0.93), accentMat);
   trim.position.set(0, 0.905, 0);
   g.add(trim);
 
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.38, 0.08), frameMat);
+  // 引き出し＆開き戸ヘルパー
+  const addDrawer = (dx, dy, dw, dh, tagTex = null) => {
+    const face = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.022), hoodSharedMats.drawerFace);
+    face.position.set(dx, dy, 0.44);
+    face.castShadow = true;
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.20, dw * 0.42), 0.014, 0.024), hoodSharedMats.handle);
+    handle.position.set(dx, dy + dh * 0.16, 0.462);
+    g.add(face, handle);
+    if (tagTex) {
+      const tag = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.18, 0.055),
+        new THREE.MeshBasicMaterial({ map: tagTex })
+      );
+      tag.position.set(dx, dy - dh * 0.16, 0.453);
+      g.add(tag);
+    }
+  };
+
+  // 左側：引き出し3段（上段が引き出しA）
+  addDrawer(-0.68, 0.75, 0.62, 0.16, type === 'mine' ? drawerTagATex : null);
+  addDrawer(-0.68, 0.56, 0.62, 0.18);
+  addDrawer(-0.68, 0.28, 0.62, 0.34);
+
+  // 中央：観音開きキャビネット扉（下に通気ルーバー）
+  for (const side of [-1, 1]) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.72, 0.022), hoodSharedMats.drawerFace);
+    door.position.set(side * 0.18, 0.47, 0.44);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.16, 0.024), hoodSharedMats.handle);
+    handle.position.set(side * 0.045, 0.64, 0.462);
+    g.add(door, handle);
+  }
+  for (let i = 0; i < 3; i++) {
+    const louver = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.012, 0.008), hoodSharedMats.drawerEdge);
+    louver.position.set(0, 0.18 + i * 0.032, 0.454);
+    g.add(louver);
+  }
+
+  // 右側：引き出し2段（上段が引き出しB）＋下段扉
+  addDrawer(0.68, 0.75, 0.62, 0.16, type === 'mine' ? drawerTagBTex : null);
+  addDrawer(0.68, 0.56, 0.62, 0.18);
+  const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.022), hoodSharedMats.drawerFace);
+  rightDoor.position.set(0.68, 0.28, 0.44);
+  const rightHandle = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.014, 0.024), hoodSharedMats.handle);
+  rightHandle.position.set(0.68, 0.36, 0.462);
+  g.add(rightDoor, rightHandle);
+
+  // 上部ドラフトチャンバー本体
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.38, 0.08), hoodSharedMats.frame);
   backWall.position.set(0, 1.6, -0.42);
-  const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.38, 0.88), frameMat);
+  const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.38, 0.88), hoodSharedMats.frame);
   leftSide.position.set(-1.03, 1.6, 0);
   const rightSide = leftSide.clone();
   rightSide.position.x = 1.03;
-  const topHood = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.14, 0.94), frameMat);
+  const topHood = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.14, 0.94), hoodSharedMats.frame);
   topHood.position.set(0, 2.34, 0);
-  const sash = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.72, 0.02), glassMat);
+  const sash = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.72, 0.02), hoodSharedMats.glass);
   sash.position.set(0, 1.88, 0.42);
-  g.add(backWall, leftSide, rightSide, topHood, sash);
+  const sashBar = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.028, 0.032), hoodSharedMats.handle);
+  sashBar.position.set(0, 1.52, 0.425);
+  const hoodLamp = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.025, 0.08), hoodSharedMats.lamp);
+  hoodLamp.position.set(0, 2.26, -0.05);
+  g.add(backWall, leftSide, rightSide, topHood, sash, sashBar, hoodLamp);
+
+  // 右柱の排気・照明スイッチパネル
+  const swPanel = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.24, 0.024), hoodSharedMats.panel);
+  swPanel.position.set(1.03, 1.20, 0.445);
+  const led1 = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.01), hoodSharedMats.ledGreen);
+  led1.position.set(1.03, 1.26, 0.456);
+  const led2 = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.01), hoodSharedMats.ledRed);
+  led2.position.set(1.03, 1.21, 0.456);
+  g.add(swPanel, led1, led2);
+
+  // 他のドラフトにも簡単な実験器具を飾る
+  if (type === 'other') {
+    const standB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.22), hoodSharedMats.propMetal);
+    standB.position.set(-0.35, 0.917, -0.08);
+    const standRod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.56, 8), hoodSharedMats.handle);
+    standRod.position.set(-0.35, 1.19, -0.14);
+    const dummyFlask = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.11, 14), hoodSharedMats.propGlass);
+    dummyFlask.position.set(-0.35, 0.965, -0.02);
+    const dummyBeaker = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.085, 14), hoodSharedMats.propGlass);
+    dummyBeaker.position.set(0.18, 0.952, 0.08);
+    const dummyBottle = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.15, 12), hoodSharedMats.propAmber);
+    dummyBottle.position.set(0.54, 0.985, -0.05);
+    const dummyCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.024, 0.028, 10),
+      (Math.round(x + z) % 2 === 0) ? hoodSharedMats.propBlue : hoodSharedMats.propRed
+    );
+    dummyCap.position.set(0.54, 1.074, -0.05);
+    g.add(standB, standRod, dummyFlask, dummyBeaker, dummyBottle, dummyCap);
+  }
 
   if (type === 'mine' || type === 'reagent') {
     const badgeText = type === 'mine' ? '自分のドラフト' : '試薬ドラフト';
@@ -1657,6 +1762,358 @@ for (const z of hoodRowZs) {
     } else createFumeHood(x, z, 'other');
   }
 }
+
+// ===== 実験室インテリア（褐色瓶の試薬棚・電子天秤台・黒板・天井蛍光灯） =====
+function createLabDecor() {
+  const shelfSteelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.28 });
+  const shelfInnerMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
+  const shelfGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdbeafe,
+    transparent: true,
+    opacity: 0.18,
+    roughness: 0.08,
+    depthWrite: false
+  });
+  const amberBottleMat = new THREE.MeshStandardMaterial({ color: 0x5c2408, roughness: 0.22, metalness: 0.06 });
+  const darkAmberMat = new THREE.MeshStandardMaterial({ color: 0x3f1805, roughness: 0.24, metalness: 0.06 });
+  const whiteBottleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42 });
+  const clearBottleMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, roughness: 0.1 });
+  const bottleLabelMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.7 });
+  const capMats = [
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 }),
+    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.42 }),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.42 })
+  ];
+  const cyl10Geo = new THREE.CylinderGeometry(1, 1, 1, 10);
+
+  // 1) ガラス戸付き試薬棚（褐色瓶・試薬瓶入り）
+  const createReagentShelf = (x, z, rotY = 0, seed = 1) => {
+    const g = new THREE.Group();
+    const w = 1.80, h = 2.12, d = 0.40;
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), shelfInnerMat);
+    back.position.set(0, h / 2, -d / 2 + 0.015);
+    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, d), shelfSteelMat);
+    sideL.position.set(-w / 2 + 0.02, h / 2, 0);
+    const sideR = sideL.clone();
+    sideR.position.x = w / 2 - 0.02;
+    const topP = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), shelfSteelMat);
+    topP.position.set(0, h - 0.025, 0);
+    const bottomP = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), shelfSteelMat);
+    bottomP.position.set(0, 0.06, 0);
+    g.add(back, sideL, sideR, topP, bottomP);
+
+    const shelfYs = [0.12, 0.56, 1.00, 1.44, 1.80];
+    let s = seed * 97;
+    const rand = () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+
+    for (let row = 0; row < shelfYs.length; row++) {
+      const sy = shelfYs[row];
+      if (row > 0) {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.024, d - 0.06), shelfSteelMat);
+        board.position.set(0, sy, -0.01);
+        g.add(board);
+      }
+      if (row === shelfYs.length - 1) continue;
+
+      let bx = -w / 2 + 0.12;
+      while (bx < w / 2 - 0.12) {
+        const r = 0.028 + rand() * 0.016;
+        const bh = 0.13 + rand() * 0.095;
+        const typeRoll = rand();
+        const bMat =
+          typeRoll < 0.58 ? amberBottleMat :
+          typeRoll < 0.78 ? darkAmberMat :
+          typeRoll < 0.92 ? whiteBottleMat : clearBottleMat;
+
+        const bz = -0.04 + (rand() - 0.5) * 0.09;
+        const body = new THREE.Mesh(cyl10Geo, bMat);
+        body.scale.set(r, bh, r);
+        body.position.set(bx, sy + 0.012 + bh / 2, bz);
+
+        const neck = new THREE.Mesh(cyl10Geo, bMat);
+        neck.scale.set(r * 0.46, 0.026, r * 0.46);
+        neck.position.set(bx, sy + 0.012 + bh + 0.012, bz);
+
+        const cap = new THREE.Mesh(cyl10Geo, capMats[Math.floor(rand() * capMats.length)]);
+        cap.scale.set(r * 0.54, 0.022, r * 0.54);
+        cap.position.set(bx, sy + 0.012 + bh + 0.032, bz);
+
+        const lbl = new THREE.Mesh(cyl10Geo, bottleLabelMat);
+        lbl.scale.set(r * 1.03, bh * 0.36, r * 1.03);
+        lbl.position.set(bx, sy + 0.012 + bh * 0.52, bz);
+
+        g.add(body, neck, cap, lbl);
+        bx += r * 2 + 0.022 + rand() * 0.032;
+      }
+    }
+
+    // ガラス引き戸（左右2枚）
+    for (const side of [-1, 1]) {
+      const doorW = w / 2 - 0.03;
+      const doorH = h - 0.20;
+      const dz = side === -1 ? d / 2 - 0.025 : d / 2 - 0.008;
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(doorW - 0.04, doorH - 0.04), shelfGlassMat);
+      pane.position.set(side * (doorW / 2 - 0.01), h / 2 + 0.03, dz);
+      const railV = new THREE.Mesh(new THREE.BoxGeometry(0.024, doorH, 0.016), hoodSharedMats.handle);
+      railV.position.set(side * (doorW - 0.02), h / 2 + 0.03, dz);
+      const railInner = new THREE.Mesh(new THREE.BoxGeometry(0.020, doorH, 0.016), hoodSharedMats.handle);
+      railInner.position.set(side * 0.01, h / 2 + 0.03, dz);
+      g.add(pane, railV, railInner);
+    }
+
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.12),
+      new THREE.MeshBasicMaterial({ map: createLabelTexture('試薬棚', '#334155', '#f8fafc') })
+    );
+    plate.position.set(0, h + 0.07, d / 2 - 0.02);
+    g.add(plate);
+
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+    scene.add(g);
+
+    const isSide = Math.abs(Math.sin(rotY)) > 0.5;
+    const hw = isSide ? d / 2 : w / 2;
+    const hd = isSide ? w / 2 : d / 2;
+    colliders.push({ type: 'box', minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
+  };
+
+  // 北壁と西壁に試薬棚を配置（先生の巡回ルート・非常口を避けた位置）
+  createReagentShelf(-3.3, -6.88, 0, 1);
+  createReagentShelf(-1.2, -6.88, 0, 2);
+  createReagentShelf(-6.50, -2.5, Math.PI / 2, 3);
+  createReagentShelf(-6.50, 1.3, Math.PI / 2, 4);
+
+  // 2) 電子天秤コーナー（東壁：分析用電子天秤×2＋上皿天秤×1＋薬包紙）
+  const createLcdTexture = (readout) => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, 256, 96);
+    ctx.fillStyle = '#99f6e4';
+    ctx.fillRect(14, 12, 168, 46);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(readout, 174, 36);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(194, 14, 48, 22);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(194, 42, 48, 18);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TARE', 218, 26);
+    ctx.fillText('ON', 218, 51);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const createAnalyticalBalance = (readout = '0.0000 g') => {
+    const b = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.08 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.25 });
+    const panMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 });
+    const shieldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.06,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.068, 0.30), bodyMat);
+    base.position.set(0, 0.034, 0);
+    base.castShadow = true;
+    b.add(base);
+
+    const consolePanel = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.044, 0.075), trimMat);
+    consolePanel.position.set(0, 0.040, 0.155);
+    consolePanel.rotation.x = 0.42;
+    b.add(consolePanel);
+
+    const lcd = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.165, 0.052),
+      new THREE.MeshBasicMaterial({ map: createLcdTexture(readout) })
+    );
+    lcd.position.set(0, 0.058, 0.164);
+    lcd.rotation.x = -Math.PI / 2 + 0.42;
+    b.add(lcd);
+
+    // ガラス風防チャンバー
+    const cw = 0.18, ch = 0.22, cd = 0.18, cz = -0.025, cy = 0.068;
+    const postGeo = new THREE.BoxGeometry(0.010, ch, 0.010);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const post = new THREE.Mesh(postGeo, trimMat);
+        post.position.set(sx * (cw / 2), cy + ch / 2, cz + sz * (cd / 2));
+        b.add(post);
+      }
+    }
+    const topCap = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.014, 0.014, cd + 0.014), bodyMat);
+    topCap.position.set(0, cy + ch + 0.007, cz);
+    const glassF = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), shieldMat);
+    glassF.position.set(0, cy + ch / 2, cz + cd / 2);
+    const glassL = new THREE.Mesh(new THREE.PlaneGeometry(cd, ch), shieldMat);
+    glassL.rotation.y = Math.PI / 2;
+    glassL.position.set(-cw / 2, cy + ch / 2, cz);
+    const glassR = glassL.clone();
+    glassR.position.x = cw / 2;
+    const backCol = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, 0.024), bodyMat);
+    backCol.position.set(0, cy + ch / 2, cz - cd / 2);
+    b.add(topCap, glassF, glassL, glassR, backCol);
+
+    // 計量皿
+    const panRing = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.008, 20), trimMat);
+    panRing.position.set(0, cy + 0.006, cz);
+    const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.006, 20), panMat);
+    pan.position.set(0, cy + 0.014, cz);
+    b.add(panRing, pan);
+    return b;
+  };
+
+  const createTopBalance = () => {
+    const b = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
+    const panMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.2 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.055, 0.25), bodyMat);
+    base.position.set(0, 0.0275, 0);
+    base.castShadow = true;
+    const pan = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.008, 0.15), panMat);
+    pan.position.set(0, 0.062, -0.025);
+    const lcd = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.15, 0.045),
+      new THREE.MeshBasicMaterial({ map: createLcdTexture('0.00 g') })
+    );
+    lcd.position.set(0, 0.056, 0.088);
+    lcd.rotation.x = -Math.PI / 2 + 0.25;
+    b.add(base, pan, lcd);
+    return b;
+  };
+
+  const station = new THREE.Group();
+  const stW = 2.50, stH = 0.86, stD = 0.56;
+  const stTop = new THREE.Mesh(
+    new THREE.BoxGeometry(stW, 0.055, stD),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.15 })
+  );
+  stTop.position.set(0, stH - 0.0275, 0);
+  stTop.castShadow = true;
+  stTop.receiveShadow = true;
+  station.add(stTop);
+
+  const legGeo = new THREE.BoxGeometry(0.06, stH - 0.055, 0.06);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const leg = new THREE.Mesh(legGeo, shelfSteelMat);
+      leg.position.set(sx * (stW / 2 - 0.06), (stH - 0.055) / 2, sz * (stD / 2 - 0.06));
+      station.add(leg);
+    }
+  }
+  const lowerShelf = new THREE.Mesh(new THREE.BoxGeometry(stW - 0.14, 0.03, stD - 0.14), shelfInnerMat);
+  lowerShelf.position.set(0, 0.24, 0);
+  station.add(lowerShelf);
+
+  const bal1 = createAnalyticalBalance('0.0000 g');
+  bal1.position.set(-0.78, stH, 0.0);
+  const bal2 = createAnalyticalBalance('0.0002 g');
+  bal2.position.set(-0.10, stH, 0.0);
+  const bal3 = createTopBalance();
+  bal3.position.set(0.56, stH, 0.02);
+
+  // 薬包紙の箱と粉末試薬瓶
+  const paperBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.032, 0.14),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 })
+  );
+  paperBox.position.set(0.96, stH + 0.016, 0.06);
+  const paperLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.11, 0.045),
+    new THREE.MeshBasicMaterial({ map: createLabelTexture('薬包紙', '#e0f2fe', '#0369a1') })
+  );
+  paperLabel.rotation.x = -Math.PI / 2;
+  paperLabel.position.set(0.96, stH + 0.033, 0.06);
+
+  const solidJar = new THREE.Mesh(cyl10Geo, whiteBottleMat);
+  solidJar.scale.set(0.038, 0.11, 0.038);
+  solidJar.position.set(1.04, stH + 0.055, -0.12);
+  const solidCap = new THREE.Mesh(cyl10Geo, capMats[0]);
+  solidCap.scale.set(0.032, 0.022, 0.032);
+  solidCap.position.set(1.04, stH + 0.12, -0.12);
+
+  const stationSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.68, 0.16),
+    new THREE.MeshBasicMaterial({ map: createLabelTexture('電子天秤コーナー', '#0f766e', '#ffffff') })
+  );
+  stationSign.position.set(0, 1.82, -stD / 2 + 0.02);
+  station.add(bal1, bal2, bal3, paperBox, paperLabel, solidJar, solidCap, stationSign);
+
+  station.position.set(6.39, 0, 1.0);
+  station.rotation.y = -Math.PI / 2;
+  scene.add(station);
+  colliders.push({ type: 'box', minX: 6.08, maxX: 6.72, minZ: -0.28, maxZ: 2.28 });
+
+  // 3) 北壁の黒板（本日の実験内容）
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 512;
+  boardCanvas.height = 256;
+  const bctx = boardCanvas.getContext('2d');
+  bctx.fillStyle = '#14532d';
+  bctx.fillRect(0, 0, 512, 256);
+  bctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  bctx.lineWidth = 3;
+  bctx.strokeRect(12, 12, 488, 232);
+  bctx.fillStyle = '#f8fafc';
+  bctx.font = 'bold 30px sans-serif';
+  bctx.fillText('本日の実験：中和滴定', 34, 62);
+  bctx.fillStyle = '#fde68a';
+  bctx.font = 'bold 21px sans-serif';
+  bctx.fillText('1. HCl (1.00 mol/L) を 10倍希釈 (100 mL)', 34, 118);
+  bctx.fillText('2. 希釈 HCl 20.0 mL + フェノールフタレイン', 34, 156);
+  bctx.fillText('3. 0.10 mol/L NaOH で滴定（淡いピンク）', 34, 194);
+  bctx.fillStyle = '#fca5a5';
+  bctx.font = 'bold 18px sans-serif';
+  bctx.fillText('※ 試薬瓶の蓋・スポイト・漏斗の戻し忘れ注意！', 34, 230);
+
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.7, 1.32),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(boardCanvas) })
+  );
+  board.position.set(1.9, 1.92, -roomD / 2 + 0.14);
+  const boardFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(2.82, 1.44, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 })
+  );
+  boardFrame.position.set(1.9, 1.92, -roomD / 2 + 0.115);
+  const chalkTray = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.04, 0.11), hoodSharedMats.handle);
+  chalkTray.position.set(1.9, 1.20, -roomD / 2 + 0.17);
+  scene.add(boardFrame, board, chalkTray);
+
+  // 4) 天井の蛍光灯（3列×3本）
+  const fixtureGeo = new THREE.BoxGeometry(1.55, 0.04, 0.16);
+  const tubeGeo = new THREE.BoxGeometry(1.48, 0.015, 0.10);
+  for (const lz of [-4.2, -0.8, 2.6]) {
+    for (const lx of [-3.6, -0.6, 2.4]) {
+      const fix = new THREE.Mesh(fixtureGeo, shelfSteelMat);
+      fix.position.set(lx, 3.52, lz);
+      const tube = new THREE.Mesh(tubeGeo, hoodSharedMats.lamp);
+      tube.position.set(lx, 3.495, lz);
+      scene.add(fix, tube);
+    }
+  }
+}
+createLabDecor();
 
 const hairColors = [0x1e293b, 0x451a03, 0x334155, 0x292524];
 const trouserColors = [0x1e3a5f, 0x334155, 0x1e293b, 0x475569];
