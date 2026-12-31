@@ -1274,6 +1274,11 @@ const hoodSharedMats = {
 const drawerTagATex = createLabelTexture('引き出しA', '#e0f2fe', '#0369a1');
 const drawerTagBTex = createLabelTexture('引き出しB', '#fef3c7', '#92400e');
 
+const hoodUpperParts = { mine: null, reagent: null };
+export function setHoodUpperVisible(type, visible) {
+  if (hoodUpperParts[type]) hoodUpperParts[type].visible = visible;
+}
+
 function createFumeHood(x, z, type = 'other') {
   const g = new THREE.Group();
   const accentMat = new THREE.MeshStandardMaterial({
@@ -1355,6 +1360,7 @@ function createFumeHood(x, z, type = 'other') {
   leftSide.position.set(-1.03, 1.6, 0);
   const rightSide = leftSide.clone();
   rightSide.position.x = 1.03;
+  const upperGroup = new THREE.Group();
   const topHood = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.14, 0.94), hoodSharedMats.frame);
   topHood.position.set(0, 2.34, 0);
   const sash = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.72, 0.02), hoodSharedMats.glass);
@@ -1363,7 +1369,8 @@ function createFumeHood(x, z, type = 'other') {
   sashBar.position.set(0, 1.52, 0.425);
   const hoodLamp = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.025, 0.08), hoodSharedMats.lamp);
   hoodLamp.position.set(0, 2.26, -0.05);
-  g.add(backWall, leftSide, rightSide, topHood, sash, sashBar, hoodLamp);
+  upperGroup.add(topHood, sash, sashBar, hoodLamp);
+  g.add(backWall, leftSide, rightSide, upperGroup);
 
   // 右柱の排気・照明スイッチパネル
   const swPanel = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.24, 0.024), hoodSharedMats.panel);
@@ -1402,7 +1409,8 @@ function createFumeHood(x, z, type = 'other') {
       new THREE.MeshBasicMaterial({ map: createLabelTexture(badgeText, badgeBg, '#ffffff') })
     );
     badge.position.set(0, 2.48, 0.46);
-    g.add(badge);
+    upperGroup.add(badge);
+    hoodUpperParts[type] = upperGroup;
   }
 
   g.position.set(x, 0, z);
