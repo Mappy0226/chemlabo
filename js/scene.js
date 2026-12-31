@@ -2099,7 +2099,7 @@ function createTitrationSetup(x, y, z) {
   );
   stopcockBody.rotation.z = Math.PI / 2;
   stopcockBody.position.set(0, 0.21, 0.032);
-  const stopcockLabel = 'コック（上下ドラッグで開度キープ / クリックで全閉・1滴）';
+  const stopcockLabel = 'コック（タップして滴下画面へ・上下ドラッグで開閉）';
   stopcockBody.userData = { labRole: 'stopcock', label: stopcockLabel };
   labClickableMeshes.push(stopcockBody);
 
