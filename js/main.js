@@ -71,6 +71,14 @@ const VOL_FLASK_MAX_ML = 104.5;
 
 const clock = new THREE.Clock();
 const HAND_BEAKER_HOME = new THREE.Vector3(0.24, -0.22, -0.46);
+function getHandBeakerHome() {
+  const z = -0.46;
+  const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * Math.abs(z);
+  const halfW = halfH * camera.aspect;
+  const x = Math.min(0.24, Math.max(0.085, halfW * 0.54));
+  const y = camera.aspect < 0.8 ? -0.20 : -0.22;
+  return HAND_BEAKER_HOME.set(x, y, z);
+}
 let handBeakerShakeTimer = 0;
 let spillCooldown = 0;
 const _spillOrigin = new THREE.Vector3();
@@ -203,6 +211,19 @@ const pourDrag = {
 };
 
 const raycaster = new THREE.Raycaster();
+function isObjVisible(obj) {
+  let cur = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+function intersectVisible(objects) {
+  return raycaster
+    .intersectObjects(objects, true)
+    .filter((h) => isObjVisible(h.object) && !(appState.activeMode === 'walk' && h.object.userData?.labRole === 'hand_beaker'));
+}
 const keys = {};
 
 const byId = (id) => document.getElementById(id);
@@ -853,6 +874,18 @@ function enterNearbyHood() {
     camera.position.copy(TITRATION_OVERVIEW_POS);
     yaw = 0;
     pitch = TITRATION_OVERVIEW_PITCH;
+    if (appState.heldVessel === 'beaker') {
+      appState.heldVessel = null;
+      appState.beakerLocation = 'mine';
+      labSound.playGlassClink('normal');
+      showNotice('塩酸用ビーカーを自分のドラフトに置きました。');
+    } else if (appState.heldVessel === 'beaker_naoh') {
+      appState.heldVessel = null;
+      appState.naohBeakerLocation = 'mine';
+      labSound.playGlassClink('normal');
+      showNotice('NaOH用ビーカーを自分のドラフトに置きました。');
+    }
+    syncBeakerVisuals();
     setMode('titration');
   } else if (distReagent < 1.8) {
     camera.position.set(reagentHoodPos.x, 1.48, reagentHoodPos.z + 1.05);
@@ -860,6 +893,18 @@ function enterNearbyHood() {
     pitch = -0.35;
     appState.selectedTrayKey = null;
     appState.isMeniscusView = false;
+    if (appState.heldVessel === 'beaker') {
+      appState.heldVessel = null;
+      appState.beakerLocation = 'reagent';
+      labSound.playGlassClink('normal');
+      showNotice('塩酸用ビーカーを試薬保管庫に置きました。');
+    } else if (appState.heldVessel === 'beaker_naoh') {
+      appState.heldVessel = null;
+      appState.naohBeakerLocation = 'reagent';
+      labSound.playGlassClink('normal');
+      showNotice('NaOH用ビーカーを試薬保管庫に置きました。');
+    }
+    syncBeakerVisuals();
     setMode('reagent');
   }
 }
@@ -871,10 +916,10 @@ function tapWorldInWalk(e) {
     -((e.clientY - rect.top) / rect.height) * 2 + 1
   );
   raycaster.setFromCamera(tapNdc, camera);
-  let hits = raycaster.intersectObjects(getRaycastTargets(), true);
+  let hits = intersectVisible(getRaycastTargets());
   if (hits.length === 0 || hits[0].distance >= 2.6) {
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    hits = raycaster.intersectObjects(getRaycastTargets(), true);
+    hits = intersectVisible(getRaycastTargets());
   }
   if (hits.length > 0 && hits[0].distance < 2.6) {
     const ud = hits[0].object.userData || {};
@@ -939,9 +984,9 @@ function syncBeakerVisuals() {
   }
 
   handBeaker.visible = holdingAcid || holdingNaoh;
-  if (holdingAcid) syncHandBeakerLiquid(acidVol, 0);
-  else if (holdingNaoh) syncHandBeakerLiquid(0, baseVol);
-  else syncHandBeakerLiquid(0, 0);
+  if (holdingAcid) syncHandBeakerLiquid(acidVol, 0, 'acid');
+  else if (holdingNaoh) syncHandBeakerLiquid(0, baseVol, 'base');
+  else syncHandBeakerLiquid(0, 0, null);
 
   const acidHint = acidVol > 0.05 && placedEquipment.pipette10 ? '・10mLホールピペットをドラッグして採取' : '';
   const acidLabel = placedEquipment.beakerSize
@@ -2884,7 +2929,7 @@ function updateHoverLabel() {
       : { x: 0, y: 0 };
 
   raycaster.setFromCamera(ndc, camera);
-  const hits = raycaster.intersectObjects(getRaycastTargets(), true);
+  const hits = intersectVisible(getRaycastTargets());
   if (hits.length > 0 && hits[0].object.userData?.label) {
     const label = hits[0].object.userData.label;
     ui.hoverLabel.textContent = appState.isDiscardMode ? `[廃液モード] ${label}` : label;
@@ -3011,7 +3056,8 @@ function handleLabClick(role) {
       showNotice('NaOH用ビーカーを手に取りました。');
     }
     syncBeakerVisuals();
-  } else if (role === 'hand_beaker') {
+ } else if (role === 'hand_beaker') {
+    if (appState.activeMode !== 'titration' && appState.activeMode !== 'reagent') return;
     if (appState.heldVessel === 'beaker') {
       appState.heldVessel = null;
       appState.beakerLocation = appState.activeMode === 'reagent' ? 'reagent' : 'mine';
@@ -3027,6 +3073,42 @@ function handleLabClick(role) {
   }
   syncTitrationSetupVisuals();
   updateNextGuide();
+}
+
+function handleReagentBeakerClick(role) {
+  if (role === 'reagent_beaker' && placedEquipment.beakerSize !== null) {
+    if (appState.heldVessel === 'beaker_naoh') {
+      appState.naohBeakerLocation = 'reagent';
+    }
+    appState.heldVessel = 'beaker';
+    appState.beakerLocation = 'hand';
+    labSound.playGlassClink('light');
+    showNotice('塩酸用ビーカーを手に取りました。「ドラフトから離れる」で運べます。');
+    syncBeakerVisuals();
+  } else if (role === 'reagent_beaker_naoh' && placedEquipment.beakerNaoh) {
+    if (appState.heldVessel === 'beaker') {
+      appState.beakerLocation = 'reagent';
+    }
+    appState.heldVessel = 'beaker_naoh';
+    appState.naohBeakerLocation = 'hand';
+    labSound.playGlassClink('light');
+    showNotice('NaOH用ビーカーを手に取りました。「ドラフトから離れる」で運べます。');
+    syncBeakerVisuals();
+  } else if (role === 'hand_beaker') {
+    if (appState.heldVessel === 'beaker') {
+      appState.heldVessel = null;
+      appState.beakerLocation = 'reagent';
+      labSound.playGlassClink('normal');
+      showNotice('塩酸用ビーカーを試薬保管庫に置きました。');
+      syncBeakerVisuals();
+    } else if (appState.heldVessel === 'beaker_naoh') {
+      appState.heldVessel = null;
+      appState.naohBeakerLocation = 'reagent';
+      labSound.playGlassClink('normal');
+      showNotice('NaOH用ビーカーを試薬保管庫に置きました。');
+      syncBeakerVisuals();
+    }
+  }
 }
 
 function checkBeakerForReagent(trayKey) {
@@ -3118,7 +3200,7 @@ function onPointerDown(e) {
 
   if (appState.activeMode === 'titration') {
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(labClickableMeshes, true);
+    const hits = intersectVisible(labClickableMeshes);
     const hitRole = hits.length > 0 ? hits[0].object.userData?.labRole : null;
 
     if (pipetteSession.active) {
@@ -3197,6 +3279,7 @@ function onPointerDown(e) {
 
     if (hits.length > 0) {
       const role = hitRole;
+      if (role === 'hand_beaker') return;
       if (role === 'stopcock') {
         enteredDripThisClick = !appState.isBuretteZoom;
         if (!appState.isBuretteZoom) {
@@ -3340,11 +3423,15 @@ function onPointerDown(e) {
 
   if (appState.activeMode === 'reagent') {
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(clickableMeshes, true);
+    const hits = intersectVisible(clickableMeshes);
     if (hits.length > 0) {
       const ud = hits[0].object.userData || {};
       if (appState.isDiscardMode && (ud.role === 'waste_acid' || ud.role === 'waste_base')) {
         handleWasteDiscard(ud.role);
+        return;
+      }
+      if (ud.role === 'reagent_beaker' || ud.role === 'reagent_beaker_naoh' || ud.role === 'hand_beaker') {
+        handleReagentBeakerClick(ud.role);
         return;
       }
       if (ud.trayKey && ud.role === 'cylinder') {
@@ -3421,7 +3508,7 @@ function onPointerDown(e) {
       renderer.domElement.requestPointerLock?.();
     }
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hits = raycaster.intersectObjects(getRaycastTargets(), true);
+    const hits = intersectVisible(getRaycastTargets());
     if (hits.length > 0 && hits[0].distance < 2.4) {
       const ud = hits[0].object.userData || {};
       if (appState.isDiscardMode && (ud.role === 'waste_acid' || ud.role === 'waste_base')) {
@@ -3584,7 +3671,7 @@ function onPointerUp(e) {
       -((e.clientY - rect.top) / rect.height) * 2 + 1
     );
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(labClickableMeshes, true);
+    const hits = intersectVisible(labClickableMeshes);
     if (hits.length > 0 && hits[0].object.userData?.labRole) {
       handleLabClick(hits[0].object.userData.labRole);
     }
@@ -3690,7 +3777,7 @@ ui.resetLabBtn?.addEventListener('click', () => {
   resetAllCharacters();
   handBeakerShakeTimer = 0;
   spillCooldown = 0;
-  handBeaker.position.copy(HAND_BEAKER_HOME);
+  handBeaker.position.copy(getHandBeakerHome());
   handBeaker.rotation.set(0, 0, 0);
 
   resetAllLabState();
@@ -3953,7 +4040,7 @@ function animate() {
     handBeaker.position.set(0.14, -0.18 + Math.sin(elapsed * 42) * 0.03, -0.58);
     handBeaker.rotation.set(-0.68, 0, 0.92);
   } else {
-    handBeaker.position.lerp(HAND_BEAKER_HOME, Math.min(1, dt * 12));
+    handBeaker.position.lerp(getHandBeakerHome(), Math.min(1, dt * 12));
     handBeaker.rotation.x = THREE.MathUtils.lerp(handBeaker.rotation.x, 0, Math.min(1, dt * 12));
     handBeaker.rotation.z = THREE.MathUtils.lerp(handBeaker.rotation.z, 0, Math.min(1, dt * 12));
   }
