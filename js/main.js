@@ -94,13 +94,12 @@ let isVolMeniscusView = false;
 let activeDropperKey = null;
 let pointerDownPos = { x: 0, y: 0 };
 const ONE_DROP_ML = 0.05;
-const HALF_DROP_ML = 0.025;
-const STOPCOCK_DRAG_PX = 280;
+const STOPCOCK_OPEN_DRAG_PX = 440;  // 開く方向（重め：1滴ずつ狙いやすい）
+const STOPCOCK_CLOSE_DRAG_PX = 240; // 閉じる方向（止めたいときに戻しやすい）
 let draggingStopcock = false;
 let stopcockDragStartY = 0;
-let stopcockDragStartOpenness = 0;
+let stopcockLastY = 0;
 let stopcockDragged = false;
-let enteredDripThisClick = false;
 let lastPointerNdc = { x: 0, y: 0 };
 let lastPointerClient = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 let hasPointerMoved = false;
@@ -270,9 +269,6 @@ const ui = {
   scaleTicksContainer: byId('scaleTicksContainer'),
   scaleCloseBtn: byId('scaleCloseBtn'),
   buretteValveStatus: byId('buretteValveStatus'),
-  dropOneBtn: byId('dropOneBtn'),
-  dropHalfBtn: byId('dropHalfBtn'),
-  closeValveBtn: byId('closeValveBtn'),
   exitDripViewBtn: byId('exitDripViewBtn'),
 
   openDrawerABtn: byId('openDrawerABtn'),
@@ -346,13 +342,10 @@ function updateBuretteScaleHud() {
     const deg = Math.round(open * 90);
     let modeLabel = '閉';
     let color = '#94a3b8';
-    if (titrationState.stopcockSpinAnim > 0) {
-      modeLabel = '1滴吐出';
-      color = '#38bdf8';
-    } else if (open >= 0.62) {
+    if (open >= 0.62) {
       modeLabel = '連続流';
       color = '#f97316';
-    } else if (open >= 0.05) {
+    } else if (open >= 0.04) {
       modeLabel = 'ポタポタ';
       color = '#38bdf8';
     }
@@ -371,7 +364,7 @@ function enterDripView() {
   pitch = -0.39;
   updateVesselActionBar();
   updateBuretteScaleHud();
-  showNotice('滴下画面：上下ドラッグで開度キープ / タップで全閉・1滴', 3.4);
+  showNotice('画面を上下にドラッグしてコックをひねります（下＝開く／上＝閉じる）', 3.2);
 }
 
 function exitDripView() {
@@ -404,13 +397,10 @@ function toggleVolMeniscusView() {
   appState.isBuretteZoom = false;
   appState.isScaleHudVisible = false;
   isVolMeniscusView = !isVolMeniscusView;
-  if (isVolMeniscusView) {
-    showNotice('メスフラスコ標線の水平視点ON：蒸留水をドラッグで傾けて標線（100mL）に合わせてください');
-  } else {
+  if (!isVolMeniscusView) {
     camera.position.copy(TITRATION_OVERVIEW_POS);
     yaw = 0;
     pitch = TITRATION_OVERVIEW_PITCH;
-    showNotice('全体視点に戻りました。');
   }
   updateBuretteScaleHud();
 }
@@ -505,7 +495,7 @@ function updateNextGuide() {
   } else {
     shortText = 'NaOHを滴下し、溶液の色が変化して消えなくなったら「先生を呼ぶ（終了）」を押す';
     detailHtml =
-      '漏斗を外してからコックをタップして滴下画面に入ります。上下ドラッグで開度を調整（キープ）、開いているときにタップで即全閉、閉じているときにタップで1滴です（1滴・半滴ボタンも使えます）。<br>着水点のピンクが消えにくくなったら1滴ずつに切り替え、<b>溶液全体が淡いピンクに変化して消えなくなったら</b>「先生を呼ぶ（終了）」を押してください。';
+      '漏斗を外してからコックをタップして滴下画面に入ります。画面を<b>下へドラッグして開く／上へドラッグして閉じる</b>操作で開度を微調整してください。<br>着水点のピンクが消えにくくなったらごくわずかに開いて1滴ずつ落とし、<b>溶液全体が淡いピンクに変化して消えなくなったら</b>「先生を呼ぶ（終了）」を押してください。';
   }
 
   ui.nextGuideText.textContent = shortText;
@@ -614,7 +604,6 @@ function showTeacherWarning(title, countSafety = true) {
     textEl.textContent = title;
     modal.style.display = 'flex';
   }
-  showNotice(title, 3.0);
 }
 
 function updateTeacherCutscene(dt) {
@@ -867,12 +856,10 @@ function enterNearbyHood() {
       appState.heldVessel = null;
       appState.beakerLocation = 'mine';
       labSound.playGlassClink('normal');
-      showNotice('塩酸用ビーカーを自分のドラフトに置きました。');
     } else if (appState.heldVessel === 'beaker_naoh') {
       appState.heldVessel = null;
       appState.naohBeakerLocation = 'mine';
       labSound.playGlassClink('normal');
-      showNotice('NaOH用ビーカーを自分のドラフトに置きました。');
     }
     syncBeakerVisuals();
     setMode('titration');
@@ -886,12 +873,10 @@ function enterNearbyHood() {
       appState.heldVessel = null;
       appState.beakerLocation = 'reagent';
       labSound.playGlassClink('normal');
-      showNotice('塩酸用ビーカーを試薬保管庫に置きました。');
     } else if (appState.heldVessel === 'beaker_naoh') {
       appState.heldVessel = null;
       appState.naohBeakerLocation = 'reagent';
       labSound.playGlassClink('normal');
-      showNotice('NaOH用ビーカーを試薬保管庫に置きました。');
     }
     syncBeakerVisuals();
     setMode('reagent');
@@ -1068,7 +1053,6 @@ function checkFunnelBeforeDrip() {
   if (appState.funnelOnBurette) {
     draggingStopcock = false;
     stopcockDragged = false;
-    enteredDripThisClick = false;
     exitDripView();
     showTeacherWarning('先に漏斗を外せ！');
     return false;
@@ -1076,7 +1060,7 @@ function checkFunnelBeforeDrip() {
   return true;
 }
 
-function releaseSingleBuretteDrop(volMl = ONE_DROP_ML, spinStopcock = true) {
+function releaseSingleBuretteDrop(volMl = ONE_DROP_ML) {
   if (!checkFunnelBeforeDrip()) return;
   if (titrationState.buretteNaohMl <= 0.001) {
     showNotice('ビュレット内のNaOHが空です。漏斗をセットして補充してください。');
@@ -1086,10 +1070,8 @@ function releaseSingleBuretteDrop(volMl = ONE_DROP_ML, spinStopcock = true) {
   const actualMl = Math.min(volMl, titrationState.buretteNaohMl);
   titrationState.buretteNaohMl = Math.max(0, titrationState.buretteNaohMl - actualMl);
   titrationState.pendingDropProgress = 0;
-  if (spinStopcock) titrationState.stopcockSpinAnim = 0.20;
 
-  const isHalf = volMl < ONE_DROP_ML * 0.75;
-  spawnBuretteDrop(getFlaskLiquidWorldY(), isHalf ? 0.72 : 1.0, () => {
+  spawnBuretteDrop(getFlaskLiquidWorldY(), 1.0, () => {
     applyNaohToFlask(actualMl, false);
   });
   syncTitrationSetupVisuals();
@@ -1099,26 +1081,22 @@ function updateBuretteFlow(dt) {
   const u = titrationSetupGroup.userData;
   if (!u?.stopcockHandle) return;
 
+  const isClosing = titrationState.valveTargetOpenness < titrationState.valveOpenness;
+  const followRate = isClosing ? 9.0 : 5.0;
   titrationState.valveOpenness = THREE.MathUtils.lerp(
     titrationState.valveOpenness,
     titrationState.valveTargetOpenness,
-    Math.min(1, dt * 6.5)
+    Math.min(1, dt * followRate)
   );
   if (titrationState.valveTargetOpenness === 0 && titrationState.valveOpenness < 0.01) {
     titrationState.valveOpenness = 0;
   }
 
-  if (titrationState.stopcockSpinAnim > 0) {
-    titrationState.stopcockSpinAnim = Math.max(0, titrationState.stopcockSpinAnim - dt);
-    const p = 1 - titrationState.stopcockSpinAnim / 0.20;
-    u.stopcockHandle.rotation.x = Math.PI / 2 - p * Math.PI;
-  } else {
-    u.stopcockHandle.rotation.x = (Math.PI / 2) * (1 - titrationState.valveOpenness);
-  }
+  u.stopcockHandle.rotation.x = (Math.PI / 2) * (1 - titrationState.valveOpenness);
 
   const open = titrationState.valveOpenness;
-  if (open < 0.05 || titrationState.buretteNaohMl <= 0.001) {
-    if (titrationState.buretteNaohMl <= 0.001 && (open >= 0.05 || titrationState.valveTargetOpenness >= 0.05)) {
+  if (open < 0.04 || titrationState.buretteNaohMl <= 0.001) {
+    if (titrationState.buretteNaohMl <= 0.001 && (open >= 0.04 || titrationState.valveTargetOpenness >= 0.04)) {
       closeBuretteValve(true);
       showNotice('ビュレットのNaOHが空になりました。');
     }
@@ -1134,13 +1112,13 @@ function updateBuretteFlow(dt) {
 
   if (open < 0.62) {
     u.buretteStream.visible = false;
-    const t = (open - 0.05) / 0.57;
-    const dropsPerSec = THREE.MathUtils.lerp(0.5, 5.5, t * t);
+    const t = (open - 0.04) / 0.58;
+    const dropsPerSec = THREE.MathUtils.lerp(0.25, 5.2, t * t);
     titrationState.pendingDropProgress += dropsPerSec * dt;
 
     if (titrationState.pendingDropProgress >= 1.0) {
       titrationState.pendingDropProgress -= 1.0;
-      releaseSingleBuretteDrop(ONE_DROP_ML, false);
+      releaseSingleBuretteDrop(ONE_DROP_ML);
     }
     u.buretteTipDrop.visible = true;
     const s = 0.22 + titrationState.pendingDropProgress * 0.88;
@@ -1377,7 +1355,6 @@ function applyPendingEquipment() {
   syncEquipmentPanelUI();
   syncTitrationSetupVisuals();
   labSound.playGlassClink('heavy');
-  showMessage('選択した器具をドラフトに配置しました。');
 }
 
 function startTeacherEvaluation() {
@@ -2198,7 +2175,6 @@ function updatePipetteSession(dt) {
           pipetteSession.valveAction = null;
           updatePourStream(false);
           syncTitrationSetupVisuals();
-          showMessage('先端を器壁につけて最後の液を切っています…', 1.3);
         } else {
           showMessage(`Eバルブで排出中（残り ${dilutionState.pipette10Ml.toFixed(1)} mL）`, 0.4);
         }
@@ -2232,7 +2208,6 @@ function updatePipetteSession(dt) {
           pipetteSession.valveAction = null;
           updatePourStream(false);
           syncTitrationSetupVisuals();
-          showMessage('先端を器壁につけて最後の液を切っています…', 1.3);
         } else {
           showMessage(`Eバルブで排出中（残り ${dilutionState.pipette20Ml.toFixed(1)} mL）`, 0.4);
         }
@@ -2259,12 +2234,6 @@ function updatePipetteSession(dt) {
       pitch = TITRATION_OVERVIEW_PITCH;
       syncTitrationSetupVisuals();
       updateNextGuide();
-      showNotice(
-        isP10
-          ? '★ メスフラスコへの塩酸移送が完了！右の蒸留水をドラッグして標線まで注いでください'
-          : '★ マイヤーフラスコへの移送が完了！フェノールフタレインとスターラーを準備してください',
-        3.2
-      );
     }
   }
 }
@@ -2948,7 +2917,6 @@ function handleWasteDiscard(role) {
     return;
   }
   const isAcidWaste = role === 'waste_acid';
-  showNotice(`${beakerSt.label}を${isAcidWaste ? '酸性廃液' : '塩基性廃液'}タンクに廃棄しました。`);
   if (targetIsBase) beakerContents.baseMl = 0;
   else beakerContents.acidMl = 0;
   appState.isDiscardMode = false;
@@ -2966,15 +2934,12 @@ function handleLabClick(role) {
     if (!titrationState.hasStirBar) {
       titrationState.hasStirBar = true;
       labSound.playGlassClink('light');
-      showNotice('攪拌子をフラスコに入れました。もう一度クリックでスターラーON/OFF。');
     } else {
       titrationState.stirrerOn = !titrationState.stirrerOn;
-      showNotice(`スターラーを${titrationState.stirrerOn ? 'ON' : 'OFF'}にしました。`);
     }
   } else if (role === 'pour_funnel') {
     appState.funnelOnBurette = !appState.funnelOnBurette;
     labSound.playGlassClink('light');
-    showNotice(appState.funnelOnBurette ? '漏斗をビュレット上部にセットしました。ビーカーをドラッグで傾けてNaOHを注げます。' : '漏斗を外しました。');
   } else if (role === 'burette') {
     if (!appState.funnelOnBurette) {
       showNotice('先に漏斗をビュレット上部にセットしてください。');
@@ -3003,11 +2968,6 @@ function handleLabClick(role) {
       setTimeout(() => {
         dilutionState.isSwirling = false;
       }, 900);
-      if (currentTotal >= VOL_FLASK_TARGET_ML - 1.0) {
-        showNotice(`メスフラスコを振り混ぜて均一にしました（${currentTotal.toFixed(1)}mL）。20mLピペットでマイヤーフラスコへ移してください。`);
-      } else {
-        showNotice(`メスフラスコを振り混ぜました（現在 ${currentTotal.toFixed(1)}mL）。右の蒸留水をドラッグで傾け標線（100mL）まで足してください。`);
-      }
     }
   } else if (role === 'pipette10' || role === 'pipette10_bulb') {
     showNotice('10mLホールピペットをドラッグして標線まで吸い、そのままメスフラスコへ運んでください。');
@@ -3018,7 +2978,6 @@ function handleLabClick(role) {
       appState.heldVessel = null;
       appState.beakerLocation = appState.activeMode === 'reagent' ? 'reagent' : 'mine';
       labSound.playGlassClink('normal');
-      showNotice('塩酸用ビーカーを置きました。');
     } else if (placedEquipment.beakerSize !== null) {
       if (appState.heldVessel === 'beaker_naoh') {
         appState.naohBeakerLocation = appState.activeMode === 'reagent' ? 'reagent' : 'mine';
@@ -3026,7 +2985,6 @@ function handleLabClick(role) {
       appState.heldVessel = 'beaker';
       appState.beakerLocation = 'hand';
       labSound.playGlassClink('light');
-      showNotice('塩酸用ビーカーを手に取りました。');
     }
     syncBeakerVisuals();
   } else if (role === 'beaker_naoh') {
@@ -3034,7 +2992,6 @@ function handleLabClick(role) {
       appState.heldVessel = null;
       appState.naohBeakerLocation = appState.activeMode === 'reagent' ? 'reagent' : 'mine';
       labSound.playGlassClink('normal');
-      showNotice('NaOH用ビーカーを置きました。');
     } else if (placedEquipment.beakerNaoh) {
       if (appState.heldVessel === 'beaker') {
         appState.beakerLocation = appState.activeMode === 'reagent' ? 'reagent' : 'mine';
@@ -3042,7 +2999,6 @@ function handleLabClick(role) {
       appState.heldVessel = 'beaker_naoh';
       appState.naohBeakerLocation = 'hand';
       labSound.playGlassClink('light');
-      showNotice('NaOH用ビーカーを手に取りました。');
     }
     syncBeakerVisuals();
  } else if (role === 'hand_beaker') {
@@ -3051,12 +3007,10 @@ function handleLabClick(role) {
       appState.heldVessel = null;
       appState.beakerLocation = appState.activeMode === 'reagent' ? 'reagent' : 'mine';
       labSound.playGlassClink('normal');
-      showNotice('塩酸用ビーカーを置きました。');
     } else if (appState.heldVessel === 'beaker_naoh') {
       appState.heldVessel = null;
       appState.naohBeakerLocation = appState.activeMode === 'reagent' ? 'reagent' : 'mine';
       labSound.playGlassClink('normal');
-      showNotice('NaOH用ビーカーを置きました。');
     }
     syncBeakerVisuals();
   }
@@ -3072,7 +3026,6 @@ function handleReagentBeakerClick(role) {
     appState.heldVessel = 'beaker';
     appState.beakerLocation = 'hand';
     labSound.playGlassClink('light');
-    showNotice('塩酸用ビーカーを手に取りました。「ドラフトから離れる」で運べます。');
     syncBeakerVisuals();
   } else if (role === 'reagent_beaker_naoh' && placedEquipment.beakerNaoh) {
     if (appState.heldVessel === 'beaker') {
@@ -3081,20 +3034,17 @@ function handleReagentBeakerClick(role) {
     appState.heldVessel = 'beaker_naoh';
     appState.naohBeakerLocation = 'hand';
     labSound.playGlassClink('light');
-    showNotice('NaOH用ビーカーを手に取りました。「ドラフトから離れる」で運べます。');
     syncBeakerVisuals();
   } else if (role === 'hand_beaker') {
     if (appState.heldVessel === 'beaker') {
       appState.heldVessel = null;
       appState.beakerLocation = 'reagent';
       labSound.playGlassClink('normal');
-      showNotice('塩酸用ビーカーを試薬保管庫に置きました。');
       syncBeakerVisuals();
     } else if (appState.heldVessel === 'beaker_naoh') {
       appState.heldVessel = null;
       appState.naohBeakerLocation = 'reagent';
       labSound.playGlassClink('normal');
-      showNotice('NaOH用ビーカーを試薬保管庫に置きました。');
       syncBeakerVisuals();
     }
   }
@@ -3127,7 +3077,6 @@ function handleTrayClick(trayKey, role) {
     if (!tray.capOpen && !checkBeakerForReagent(trayKey)) return;
     tray.capOpen = !tray.capOpen;
     labSound.playCap(tray.capOpen);
-    showNotice(`${tray.name}瓶の蓋を${tray.capOpen ? '開けました' : '閉めました'}。`);
   } else if (role === 'bottle') {
     if (!checkBeakerForReagent(trayKey)) return;
     if (!tray.capOpen) {
@@ -3138,20 +3087,17 @@ function handleTrayClick(trayKey, role) {
     tray.dropperMl = DROPPER_MAX_ML;
     activeDropperKey = trayKey;
     labSound.playDropperSuck();
-    showNotice(`${tray.name}をスポイトに吸い取りました。シリンダーを長押しして注いでください。`);
   } else if (role === 'dropper') {
     if (tray.dropperState === 'holder') {
       if (!checkBeakerForReagent(trayKey)) return;
       tray.dropperState = 'bottle';
       activeDropperKey = trayKey;
       labSound.playGlassClink('light');
-      showNotice(`${tray.name}スポイトを持ちました。`);
     } else {
       tray.dropperState = 'holder';
       tray.dropperMl = 0;
       activeDropperKey = null;
       labSound.playDropperReturn();
-      showNotice(`${tray.name}スポイトをホルダーに戻しました。シリンダーを左へドラッグするとビーカーへ移せます。`);
     }
   } else if (role === 'holder') {
     if (tray.dropperState !== 'holder') {
@@ -3188,6 +3134,13 @@ function onPointerDown(e) {
   hasPointerMoved = true;
 
   if (appState.activeMode === 'titration') {
+    if (appState.isBuretteZoom) {
+      draggingStopcock = true;
+      stopcockDragStartY = e.clientY;
+      stopcockLastY = e.clientY;
+      stopcockDragged = false;
+      return;
+    }
     raycaster.setFromCamera(ndc, camera);
     const hits = intersectVisible(labClickableMeshes);
     const hitRole = hits.length > 0 ? hits[0].object.userData?.labRole : null;
@@ -3270,14 +3223,7 @@ function onPointerDown(e) {
       const role = hitRole;
       if (role === 'hand_beaker') return;
       if (role === 'stopcock') {
-        enteredDripThisClick = !appState.isBuretteZoom;
-        if (!appState.isBuretteZoom) {
-          enterDripView();
-        }
-        draggingStopcock = true;
-        stopcockDragStartY = e.clientY;
-        stopcockDragStartOpenness = titrationState.valveTargetOpenness;
-        stopcockDragged = false;
+        enterDripView();
         return;
       }
       if (role === 'wash_bottle') {
@@ -3599,18 +3545,19 @@ function onPointerMove(e) {
   }
 
   if (draggingStopcock) {
-    const dy = e.clientY - stopcockDragStartY;
-    if (Math.abs(dy) > 6) stopcockDragged = true;
-    if (stopcockDragged) {
-      const effDy = dy > 0 ? dy - 6 : dy + 6;
+    const dy = e.clientY - stopcockLastY;
+    stopcockLastY = e.clientY;
+    if (Math.abs(e.clientY - stopcockDragStartY) > 4) stopcockDragged = true;
+    if (stopcockDragged && dy !== 0) {
+      const pxPerFull = dy > 0 ? STOPCOCK_OPEN_DRAG_PX : STOPCOCK_CLOSE_DRAG_PX;
       const nextOpen = THREE.MathUtils.clamp(
-        stopcockDragStartOpenness + effDy / STOPCOCK_DRAG_PX,
+        titrationState.valveTargetOpenness + dy / pxPerFull,
         0,
         1
       );
-      if (nextOpen >= 0.05 && !checkFunnelBeforeDrip()) return;
+      if (nextOpen >= 0.04 && !checkFunnelBeforeDrip()) return;
       titrationState.valveTargetOpenness = nextOpen;
-      appState.isDripping = titrationState.valveTargetOpenness >= 0.05;
+      appState.isDripping = titrationState.valveTargetOpenness >= 0.04;
       updateBuretteScaleHud();
     }
     return;
@@ -3666,18 +3613,11 @@ function onPointerUp(e) {
     }
   }
   if (draggingStopcock) {
-    if (!stopcockDragged && !enteredDripThisClick) {
-      if (titrationState.valveTargetOpenness >= 0.05 || titrationState.valveOpenness >= 0.05) {
-        closeBuretteValve(true);
-      } else {
-        releaseSingleBuretteDrop(ONE_DROP_ML, true);
-      }
-    } else if (stopcockDragged && titrationState.valveTargetOpenness < 0.05) {
+    if (titrationState.valveTargetOpenness < 0.04) {
       closeBuretteValve(false);
     }
     draggingStopcock = false;
     stopcockDragged = false;
-    enteredDripThisClick = false;
     updateBuretteScaleHud();
     return;
   }
@@ -3729,15 +3669,6 @@ ui.btnCloseDrawer?.addEventListener('click', () => setMode('titration'));
 ui.exitLabBtn?.addEventListener('click', () => setMode('walk'));
 ui.exitDripViewBtn?.addEventListener('click', exitDripView);
 ui.scaleCloseBtn?.addEventListener('click', exitDripView);
-ui.dropOneBtn?.addEventListener('click', () => {
-  closeBuretteValve(true);
-  releaseSingleBuretteDrop(ONE_DROP_ML, true);
-});
-ui.dropHalfBtn?.addEventListener('click', () => {
-  closeBuretteValve(true);
-  releaseSingleBuretteDrop(HALF_DROP_ML, true);
-});
-ui.closeValveBtn?.addEventListener('click', () => closeBuretteValve(true));
 
 ui.endExperimentBtn?.addEventListener('click', () => {
   if (isExperimentEnded || evalCutscene.active || arrestCutscene.active) return;
@@ -3839,13 +3770,10 @@ ui.meniscusBtn?.addEventListener('click', () => {
   const tray = key ? trays[key] : null;
   if (!tray) return;
   appState.isMeniscusView = !appState.isMeniscusView;
-  if (appState.isMeniscusView) {
-    showNotice('水平視点ON：凹メニスカスの最下部が目盛りに合う位置へ自動追従します');
-  } else {
+  if (!appState.isMeniscusView) {
     camera.position.set(reagentHoodPos.x + tray.xOffset, 1.38, reagentHoodPos.z + 0.72);
     yaw = 0;
     pitch = -0.38;
-    showNotice('通常視点に戻りました。');
   }
   updateReagentUI();
 });
@@ -3866,7 +3794,9 @@ ui.placeVesselBtn?.addEventListener('click', () => {
 });
 ui.discardModeBtn?.addEventListener('click', () => {
   appState.isDiscardMode = !appState.isDiscardMode;
-  showNotice(appState.isDiscardMode ? '廃液モードON：左の酸性廃液・右の塩基性廃液をクリックして廃棄' : '廃液モードOFF');
+  if (appState.isDiscardMode) {
+    showNotice('廃液モードON：左の酸性廃液・右の塩基性廃液をタップして廃棄');
+  }
   updateReagentUI();
 });
 ui.bringBackBtn?.addEventListener('click', () => {
@@ -3900,23 +3830,11 @@ for (const el of ui.drawerItems) {
 window.addEventListener('keydown', (e) => {
   if (teacherCutscene.active || arrestCutscene.active || evalCutscene.active) return;
   keys[e.code] = true;
-  if (e.code === 'Space' && appState.activeMode === 'titration' && appState.isBuretteZoom) {
-    e.preventDefault();
-    if (e.repeat) return;
-    if (titrationState.valveTargetOpenness >= 0.05 || titrationState.valveOpenness >= 0.05) {
-      closeBuretteValve(true);
-    } else {
-      releaseSingleBuretteDrop(ONE_DROP_ML, true);
-    }
-  } else if (e.code === 'KeyH' && appState.activeMode === 'titration' && appState.isBuretteZoom) {
-    if (e.repeat) return;
-    closeBuretteValve(true);
-    releaseSingleBuretteDrop(HALF_DROP_ML, true);
-  } else if (e.code === 'Escape') {
+  if (e.code === 'Escape') {
     if (appState.activeMode === 'drawer') setMode('titration');
     else if (appState.activeMode === 'titration' && (pipetteSession.active || appState.isBuretteZoom || isVolMeniscusView)) {
       exitDripView();
-      showNotice('全体視点に戻りました。');
+      showMessage('自分のドラフトで滴定準備 / 右の試薬保管庫で計量');
     } else if (appState.activeMode === 'reagent') exitReagentToWalk(false);
     else if (appState.activeMode !== 'walk') setMode('walk');
   } else if (e.code === 'Enter') {
