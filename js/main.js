@@ -61,7 +61,8 @@ import {
   policeOfficers,
   buildPoliceRoute,
   isBlockedByRoom,
-  updatePoliceLights
+  updatePoliceLights,
+  setHoodUpperVisible
 } from './scene.js';
 import { labSound } from './sound.js';
 import { initMobileControls } from './mobile.js';
@@ -767,6 +768,8 @@ function updateVesselActionBar() {
 
 function setMode(mode) {
   appState.activeMode = mode;
+  setHoodUpperVisible('mine', mode !== 'titration' && mode !== 'drawer');
+  setHoodUpperVisible('reagent', mode !== 'reagent');
   appState.isPouring = false;
   appState.isDripping = false;
   draggingStopcock = false;
@@ -1362,6 +1365,8 @@ function applyPendingEquipment() {
 function startTeacherEvaluation() {
   if (isExperimentEnded) return;
   isExperimentEnded = true;
+  setHoodUpperVisible('mine', true);
+  setHoodUpperVisible('reagent', true);
   if (ui.confirmCallModal) ui.confirmCallModal.style.display = 'none';
   closeBuretteValve(true);
   endPourDrag();
@@ -1727,6 +1732,8 @@ function openArrestModal() {
 function startArrestCutscene() {
   if (isExperimentEnded || arrestCutscene.active) return;
   isExperimentEnded = true;
+  setHoodUpperVisible('mine', true);
+  setHoodUpperVisible('reagent', true);
   if (ui.confirmCallModal) ui.confirmCallModal.style.display = 'none';
   closeBuretteValve(true);
   endPourDrag();
