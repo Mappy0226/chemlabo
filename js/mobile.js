@@ -32,13 +32,7 @@ export function initMobileControls({
   const joyKnob = document.createElement('div');
   joyKnob.id = 'mobileJoyKnob';
   joyZone.appendChild(joyKnob);
-
-  const crouchBtn = document.createElement('button');
-  crouchBtn.id = 'mobileCrouchBtn';
-  crouchBtn.type = 'button';
-  crouchBtn.textContent = 'しゃがむ';
-
-  walkWrap.append(joyZone, crouchBtn);
+  walkWrap.append(joyZone);
   document.body.appendChild(walkWrap);
 
   // ===== ドラフト・試薬保管庫の横スライドガイド =====
@@ -126,15 +120,6 @@ export function initMobileControls({
   };
   joyZone.addEventListener('pointerup', onJoyEnd);
   joyZone.addEventListener('pointercancel', onJoyEnd);
-
-  // ===== しゃがみ切替 =====
-  crouchBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (appState.activeMode !== 'walk' || isCutsceneActive()) return;
-    appState.isCrouching = !appState.isCrouching;
-    crouchBtn.classList.toggle('active', appState.isCrouching);
-    crouchBtn.textContent = appState.isCrouching ? '立つ' : 'しゃがむ';
-  });
 
   // ===== ドラフト接近プロンプトのタップ開始 =====
   ui.modeBanner?.addEventListener('click', (e) => {
@@ -312,11 +297,6 @@ export function initMobileControls({
         walkLook.active = false;
         walkLook.pointerId = null;
       }
-    }
-
-    if (showWalk) {
-      crouchBtn.classList.toggle('active', appState.isCrouching);
-      crouchBtn.textContent = appState.isCrouching ? '立つ' : 'しゃがむ';
     }
 
     const showSlide =
