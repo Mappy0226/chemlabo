@@ -372,7 +372,7 @@ function enterDripView() {
   pitch = -0.39;
   updateVesselActionBar();
   updateBuretteScaleHud();
-  showNotice('滴下画面：上下ドラッグで開度キープ / クリック・Spaceで全閉・1滴 / Hで半滴', 3.4);
+  showNotice('滴下画面：上下ドラッグで開度キープ / タップで全閉・1滴', 3.4);
 }
 
 function exitDripView() {
@@ -406,7 +406,7 @@ function toggleVolMeniscusView() {
   appState.isScaleHudVisible = false;
   isVolMeniscusView = !isVolMeniscusView;
   if (isVolMeniscusView) {
-    showNotice('メスフラスコ標線の水平視点ON：蒸留水をドラッグで傾けて標線（100mL）に合わせてください（Mで解除）');
+    showNotice('メスフラスコ標線の水平視点ON：蒸留水をドラッグで傾けて標線（100mL）に合わせてください');
   } else {
     camera.position.copy(TITRATION_OVERVIEW_POS);
     yaw = 0;
@@ -473,11 +473,11 @@ function updateNextGuide() {
       renderEquipBadge('P-P', placedEquipment.ppDropper)
     ].join('');
     detailHtml =
-      `中央手前のドラフト前で <b>Enter</b> を押し、引き出しA・Bから必要な器具を設置します。<div style="margin-top:6px;">${badges}</div>`;
+      `中央手前のドラフトに近づいて操作に入り、引き出しA・Bから必要な器具を設置します。<div style="margin-top:6px;">${badges}</div>`;
   } else if (!titrationState.prepared && volFlaskTotal <= 0.05 && beakerContents.acidMl <= 0.05) {
     shortText = 'ビーカーを持って右の試薬保管庫で塩酸を計量する';
     detailHtml =
-      'ビーカーを手に取り、右のドラフト前で <b>Enter</b>。蓋を開けてスポイトで吸い、シリンダーで計量後にスポイトを戻し、<b>シリンダーを左へドラッグして傾け</b>ビーカーへ移します（蓋も必ず閉める）。';
+      'ビーカーを手に取り、右の試薬保管庫へ移動します。蓋を開けてスポイトで吸い、シリンダーで計量後にスポイトを戻し、<b>シリンダーを左へドラッグして傾け</b>ビーカーへ移します。';
   } else if (!titrationState.prepared && dilutionState.flaskAcidMl <= 0.05) {
     shortText = '10mLホールピペットで塩酸を標線まで吸い、メスフラスコへ移す';
     detailHtml =
@@ -506,7 +506,7 @@ function updateNextGuide() {
   } else {
     shortText = 'NaOHを滴下し、溶液の色が変化して消えなくなったら「先生を呼ぶ（終了）」を押す';
     detailHtml =
-      '漏斗を外してからコックをクリックして滴下画面に入ります。上下ドラッグで開度を調整（キープ）、開いているときにクリック/Spaceで即全閉、閉じているときにクリック/Spaceで1滴、Hキーで半滴です。<br>着水点のピンクが消えにくくなったら1滴ずつに切り替え、<b>溶液全体が淡いピンクに変化して消えなくなったら</b>左上の「先生を呼ぶ（終了）」を押してください。';
+      '漏斗を外してからコックをタップして滴下画面に入ります。上下ドラッグで開度を調整（キープ）、開いているときにタップで即全閉、閉じているときにタップで1滴です（1滴・半滴ボタンも使えます）。<br>着水点のピンクが消えにくくなったら1滴ずつに切り替え、<b>溶液全体が淡いピンクに変化して消えなくなったら</b>「先生を呼ぶ（終了）」を押してください。';
   }
 
   ui.nextGuideText.textContent = shortText;
@@ -751,7 +751,7 @@ function updateReagentUI() {
   if (ui.backSelectBtn) ui.backSelectBtn.style.display = tray ? 'inline-block' : 'none';
   if (ui.meniscusBtn) {
     ui.meniscusBtn.style.display = tray ? 'inline-block' : 'none';
-    ui.meniscusBtn.textContent = appState.isMeniscusView ? '通常視点に戻る (M)' : '目盛りを水平に見る (M)';
+    ui.meniscusBtn.textContent = appState.isMeniscusView ? '通常視点に戻る' : '目盛りを水平に見る';
     ui.meniscusBtn.classList.toggle('active', appState.isMeniscusView);
   }
   if (ui.placeVesselBtn) ui.placeVesselBtn.style.display = holdingAnyBeaker ? 'inline-block' : 'none';
@@ -3176,7 +3176,7 @@ function handleTrayClick(trayKey, role) {
     if (tray.dropperState !== 'holder' && tray.dropperMl > 0.05 && tray.dropperState !== 'cylinder') {
       tray.dropperState = 'cylinder';
       activeDropperKey = trayKey;
-      showNotice('シリンダー上で左クリック長押しすると注ぎます。');
+      showNotice('シリンダー上を長押しすると注ぎます。');
     }
   }
   updateReagentUI();
@@ -3859,7 +3859,7 @@ ui.meniscusBtn?.addEventListener('click', () => {
   if (!tray) return;
   appState.isMeniscusView = !appState.isMeniscusView;
   if (appState.isMeniscusView) {
-    showNotice('水平視点ON：凹メニスカスの最下部が目盛りに合う位置へ自動追従します（Mキーで解除）');
+    showNotice('水平視点ON：凹メニスカスの最下部が目盛りに合う位置へ自動追従します');
   } else {
     camera.position.set(reagentHoodPos.x + tray.xOffset, 1.38, reagentHoodPos.z + 0.72);
     yaw = 0;
@@ -4012,7 +4012,7 @@ syncEquipmentPanelUI();
 syncTitrationSetupVisuals();
 updateNextGuide();
 setMode('walk');
-showMessage('WASDで移動 / 自分のドラフトでEnter(滴定) / 右のドラフトでEnter(試薬計量)');
+showMessage('自分のドラフトで滴定準備 / 右の試薬保管庫で計量');
 
 function animate() {
   requestAnimationFrame(animate);
