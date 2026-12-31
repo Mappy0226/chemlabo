@@ -146,6 +146,8 @@ const teacherCutscene = {
 };
 
 let isExperimentEnded = false;
+let lastShareText = '';
+let lastReportFile = null;
 let stirrerUsedDuringTitration = false;
 
 const evalCutscene = {
@@ -287,6 +289,7 @@ const ui = {
   scoreTotalText: byId('scoreTotalText'),
   scoreBreakdownList: byId('scoreBreakdownList'),
   resetLabBtn: byId('resetLabBtn'),
+  shareXBtn: byId('shareXBtn'),
 
   vesselActionBar: byId('vesselActionBar'),
   holdBeakerBtn: byId('holdBeakerBtn'),
@@ -1491,6 +1494,185 @@ function updateEvalCutscene(dt, elapsed) {
   return true;
 }
 
+function wrapCanvasLines(ctx, text, maxWidth) {
+  const lines = [];
+  for (const para of String(text).split('\n')) {
+    let line = '';
+    for (const ch of para) {
+      if (ctx.measureText(line + ch).width > maxWidth && line) {
+        lines.push(line);
+        line = ch;
+      } else {
+        line += ch;
+      }
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+
+function prepareReportImage(data) {
+  lastReportFile = null;
+  const W = 1080;
+  const padX = 72;
+  const innerW = W - padX * 2;
+  const sans = '"Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+  const serif = '"Hiragino Mincho ProN", "Yu Mincho", serif';
+
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d');
+  mctx.font = `700 30px ${sans}`;
+  const commentLines = wrapCanvasLines(mctx, data.comment, innerW - 64);
+  mctx.font = `600 26px ${sans}`;
+  const rowWrapped = data.rows.map((r) => ({
+    bad: r.bad,
+    lines: wrapCanvasLines(mctx, r.text, innerW - 24)
+  }));
+
+  const commentBoxH = 66 + commentLines.length * 42 + 24;
+  const rowsTotalH = rowWrapped.reduce((sum, r) => sum + r.lines.length * 36 + 26, 0);
+  const H = 225 + commentBoxH + 110 + rowsTotalH + 90;
+
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // 用紙背景と外枠
+  ctx.fillStyle = '#fffdf7';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(18, 18, W - 36, H - 36);
+
+  // ヘッダー
+  ctx.fillStyle = '#64748b';
+  ctx.font = `700 24px ${sans}`;
+  ctx.fillText(data.subTitle, padX, 86);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `900 48px ${serif}`;
+  ctx.fillText(data.title, padX, 148);
+
+  // 判子スタンプ
+  const stampColors = {
+    '': '#dc2626',
+    'grade-good': '#ea580c',
+    'grade-pass': '#0369a1',
+    'grade-fail': '#991b1b'
+  };
+  const stampColor = stampColors[data.gradeClass] || '#dc2626';
+  const sx = W - padX - 78;
+  const sy = 112;
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(-10 * (Math.PI / 180));
+  ctx.strokeStyle = stampColor;
+  ctx.fillStyle = stampColor;
+  ctx.lineWidth = 7;
+  if (data.gradeClass === 'grade-fail') {
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.06)';
+    ctx.fillRect(-76, -46, 152, 92);
+    ctx.strokeRect(-76, -46, 152, 92);
+    ctx.fillStyle = stampColor;
+    ctx.font = `900 38px ${serif}`;
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, 0, 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 54, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = `900 58px ${serif}`;
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(data.gradeLabel, 0, 4);
+  ctx.restore();
+
+  // ヘッダー下線
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(padX, 192);
+  ctx.lineTo(W - padX, 192);
+  ctx.stroke();
+
+  // 先生／警察官コメント枠
+  let y = 225;
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(padX, y, innerW, commentBoxH);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(padX, y, 10, commentBoxH);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = `700 24px ${sans}`;
+  ctx.fillText(data.speaker, padX + 34, y + 40);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `700 30px ${sans}`;
+  commentLines.forEach((line, i) => {
+    ctx.fillText(line, padX + 34, y + 86 + i * 42);
+  });
+
+  // 総合評価行
+  y += commentBoxH + 62;
+  ctx.fillStyle = '#475569';
+  ctx.font = `700 30px ${sans}`;
+  ctx.fillText('総合評価', padX, y);
+
+  ctx.save();
+  ctx.fillStyle = '#dc2626';
+  ctx.font = `900 62px ${serif}`;
+  ctx.textAlign = 'right';
+  ctx.fillText(`${data.score} / 100 点`, W - padX, y + 4);
+  ctx.restore();
+
+  y += 28;
+  ctx.save();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(padX, y);
+  ctx.lineTo(W - padX, y);
+  ctx.stroke();
+  ctx.restore();
+
+  // 内訳リスト
+  y += 42;
+  ctx.font = `600 26px ${sans}`;
+  for (const r of rowWrapped) {
+    ctx.fillStyle = r.bad ? '#b91c1c' : '#1e293b';
+    r.lines.forEach((line, idx) => {
+      ctx.fillText(line, padX + 12, y + idx * 36);
+    });
+    y += r.lines.length * 36 + 12;
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padX, y);
+    ctx.lineTo(W - padX, y);
+    ctx.stroke();
+    y += 14;
+  }
+
+  // フッター表記
+  ctx.save();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = `700 22px ${sans}`;
+  ctx.textAlign = 'right';
+  ctx.fillText('3D化学実験室シミュレーター', W - padX, H - 42);
+  ctx.restore();
+
+  c.toBlob((blob) => {
+    if (blob) {
+      lastReportFile = new File([blob], data.filename || 'chemlabo-result.png', { type: 'image/png' });
+    }
+  }, 'image/png');
+}
+
 function openScoreModal() {
   if (!ui.scoreModal) return;
   closeBuretteValve(true);
@@ -1616,47 +1798,53 @@ function openScoreModal() {
 
   if (ui.teacherEvalComment) ui.teacherEvalComment.textContent = comment;
 
+  const gradeLabel = score >= 95 ? '優' : score >= 80 ? '良' : score >= 60 ? '可' : '再実験';
+  const gradeClass = score >= 95 ? '' : score >= 80 ? 'grade-good' : score >= 60 ? 'grade-pass' : 'grade-fail';
+
   if (ui.scoreStamp) {
-    ui.scoreStamp.className = 'gradeStamp';
-    if (score >= 95) {
-      ui.scoreStamp.textContent = '優';
-    } else if (score >= 80) {
-      ui.scoreStamp.textContent = '良';
-      ui.scoreStamp.classList.add('grade-good');
-    } else if (score >= 60) {
-      ui.scoreStamp.textContent = '可';
-      ui.scoreStamp.classList.add('grade-pass');
-    } else {
-      ui.scoreStamp.textContent = '再実験';
-      ui.scoreStamp.classList.add('grade-fail');
-    }
+    ui.scoreStamp.className = gradeClass ? `gradeStamp ${gradeClass}` : 'gradeStamp';
+    ui.scoreStamp.textContent = gradeLabel;
   }
 
   if (ui.scoreTotalText) ui.scoreTotalText.textContent = `${score} / 100 点`;
+  const rows = [
+    { text: `希釈・採取精度：${dilutionComment}`, bad: dilutionScore < 30 },
+    { text: `指示薬（P-P）：${indicatorComment}`, bad: indicatorScore < 15 },
+    { text: `攪拌（スターラー）：${stirrerComment}`, bad: stirrerScore < 10 },
+    { text: `滴定結果：${titrationComment}`, bad: titrationScore < 45 },
+    { text: `NaOH滴下量：${addedMl.toFixed(2)} mL / 最終pH：${ph === null ? '-' : ph.toFixed(2)}`, bad: false },
+    { text: `安全注意：${titrationState.safetyPenalty}回（-${safetyPenaltyPts}点）`, bad: safetyPenaltyPts > 0 },
+    { text: `不要器具クリック：${titrationState.dummyClicks}回（-${dummyPenaltyPts}点）`, bad: dummyPenaltyPts > 0 }
+  ];
+  if (funnelPenalty > 0) {
+    rows.push({ text: '漏斗つけっぱなし：終了時に未取り外し（-5点）', bad: true });
+  }
+  if (spillPenaltyPts > 0) {
+    const totalPeople = titrationState.spillStudentCount + titrationState.spillTeacherCount;
+    rows.push({
+      text: `薬品飛散（人に浴びせた）：${totalPeople}人（-${spillPenaltyPts}点）`,
+      bad: true
+    });
+  }
   if (ui.scoreBreakdownList) {
-    const rows = [
-      { text: `希釈・採取精度：${dilutionComment}`, bad: dilutionScore < 30 },
-      { text: `指示薬（P-P）：${indicatorComment}`, bad: indicatorScore < 15 },
-      { text: `攪拌（スターラー）：${stirrerComment}`, bad: stirrerScore < 10 },
-      { text: `滴定結果：${titrationComment}`, bad: titrationScore < 45 },
-      { text: `NaOH滴下量：${addedMl.toFixed(2)} mL / 最終pH：${ph === null ? '-' : ph.toFixed(2)}`, bad: false },
-      { text: `安全注意：${titrationState.safetyPenalty}回（-${safetyPenaltyPts}点）`, bad: safetyPenaltyPts > 0 },
-      { text: `不要器具クリック：${titrationState.dummyClicks}回（-${dummyPenaltyPts}点）`, bad: dummyPenaltyPts > 0 }
-    ];
-    if (funnelPenalty > 0) {
-      rows.push({ text: '漏斗つけっぱなし：終了時に未取り外し（-5点）', bad: true });
-    }
-    if (spillPenaltyPts > 0) {
-      const totalPeople = titrationState.spillStudentCount + titrationState.spillTeacherCount;
-      rows.push({
-        text: `薬品飛散（人に浴びせた）：${totalPeople}人（-${spillPenaltyPts}点）`,
-        bad: true
-      });
-    }
     ui.scoreBreakdownList.innerHTML = rows
       .map((r) => `<li class="${r.bad ? 'is-penalty' : ''}">${r.text}</li>`)
       .join('');
   }
+
+  lastShareText = `【3D化学実験室シミュレーター】\n中和滴定：${score} / 100点（評価：${gradeLabel}）\n先生${comment}\n#3D化学実験室シミュレーター`;
+  prepareReportImage({
+    subTitle: '有機・基礎化学実験 評価シート',
+    title: '中和滴定 採点結果',
+    speaker: '先生',
+    comment,
+    score,
+    gradeLabel,
+    gradeClass,
+    rows,
+    filename: 'chemlabo-report.png'
+  });
+
   ui.scoreModal.style.display = 'flex';
   labSound.playStamp(score >= 60);
 }
@@ -1702,24 +1890,39 @@ function openArrestModal() {
   if (reportTitleEl) reportTitleEl.textContent = '現行犯逮捕 調書';
   if (speakerEl) speakerEl.textContent = '警察官';
 
-  if (ui.teacherEvalComment) {
-    ui.teacherEvalComment.textContent =
-      `「実験室の全員（生徒${students.length}名・教員1名）に劇物を浴びせた容疑で現行犯逮捕する！署まで来てもらおうか！」`;
-  }
+  const arrestComment = `「実験室の全員（生徒${students.length}名・教員1名）に劇物を浴びせた容疑で現行犯逮捕する！署まで来てもらおうか！」`;
+  if (ui.teacherEvalComment) ui.teacherEvalComment.textContent = arrestComment;
   if (ui.scoreStamp) {
     ui.scoreStamp.className = 'gradeStamp grade-fail';
     ui.scoreStamp.textContent = '逮捕';
   }
   if (ui.scoreTotalText) ui.scoreTotalText.textContent = '0 / 100 点';
+  const totalVictims = titrationState.spillStudentCount + titrationState.spillTeacherCount;
+  const rows = [
+    { text: `罪状：劇物飛散（被害者 ${totalVictims}名・全員逃走）`, bad: true },
+    { text: `生徒への飛散：${titrationState.spillStudentCount}名（全員）`, bad: true },
+    { text: `先生への飛散：${titrationState.spillTeacherCount}名`, bad: true },
+    { text: '処分：現行犯逮捕・単位剥奪・実験室永久出禁', bad: true }
+  ];
   if (ui.scoreBreakdownList) {
-    const totalVictims = titrationState.spillStudentCount + titrationState.spillTeacherCount;
-    ui.scoreBreakdownList.innerHTML = [
-      `<li class="is-penalty">罪状：劇物飛散（被害者 ${totalVictims}名・全員逃走）</li>`,
-      `<li class="is-penalty">生徒への飛散：${titrationState.spillStudentCount}名（全員）</li>`,
-      `<li class="is-penalty">先生への飛散：${titrationState.spillTeacherCount}名</li>`,
-      `<li class="is-penalty">処分：現行犯逮捕・単位剥奪・実験室永久出禁</li>`
-    ].join('');
+    ui.scoreBreakdownList.innerHTML = rows
+      .map((r) => `<li class="is-penalty">${r.text}</li>`)
+      .join('');
   }
+
+  lastShareText = `【3D化学実験室シミュレーター】\n評価：逮捕（0 / 100点）\n実験室の全員に劇物を浴びせて現行犯逮捕されました🚨\n#3D化学実験室シミュレーター`;
+  prepareReportImage({
+    subTitle: '有機・基礎化学実験 事案調書',
+    title: '現行犯逮捕 調書',
+    speaker: '警察官',
+    comment: arrestComment,
+    score: 0,
+    gradeLabel: '逮捕',
+    gradeClass: 'grade-fail',
+    rows,
+    filename: 'chemlabo-arrest.png'
+  });
+
   ui.scoreModal.style.display = 'flex';
   labSound.playStamp(false);
 }
@@ -3679,6 +3882,46 @@ ui.confirmCallCancelBtn?.addEventListener('click', () => {
   if (ui.confirmCallModal) ui.confirmCallModal.style.display = 'none';
 });
 ui.confirmCallYesBtn?.addEventListener('click', startTeacherEvaluation);
+
+ui.shareXBtn?.addEventListener('click', async () => {
+  const isPublic =
+    window.location.protocol.startsWith('http') &&
+    !/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  const shareUrl = `${window.location.origin}${window.location.pathname}`;
+  const fullText = isPublic ? `${lastShareText}\n${shareUrl}` : lastShareText;
+
+  // スマホ（iOS / Android）：共有メニューからシート画像＋テキストをそのままXへ渡す
+  if (lastReportFile && navigator.canShare && navigator.canShare({ files: [lastReportFile] })) {
+    try {
+      await navigator.share({
+        files: [lastReportFile],
+        text: fullText
+      });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+
+  // PCなど：画像を自動保存＆クリップボードコピーしつつXの投稿画面を開く
+  if (lastReportFile) {
+    if (navigator.clipboard && window.ClipboardItem) {
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': lastReportFile })]).catch(() => {});
+    }
+    const dlUrl = URL.createObjectURL(lastReportFile);
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.download = lastReportFile.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+    showMessage('評価シート画像を保存＆コピーしました！Xの画面に貼り付けてください', 4.5);
+  }
+
+  const intent = new URL('https://x.com/intent/tweet');
+  intent.searchParams.set('text', lastShareText);
+  if (isPublic) intent.searchParams.set('url', shareUrl);
+  window.open(intent.toString(), '_blank', 'noopener,noreferrer');
+});
 
 ui.resetLabBtn?.addEventListener('click', () => {
   if (ui.scoreModal) ui.scoreModal.style.display = 'none';
