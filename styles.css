@@ -702,16 +702,27 @@ canvas { display: block; }
 }
 
 .reportFooter {
-  text-align: center;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
 }
 .evalBtnPrimary,
-.evalBtnSub {
+.evalBtnSub,
+.evalBtnX {
   border: none;
   border-radius: 8px;
   padding: 10px 20px;
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
+}
+.evalBtnX {
+  background: #0f172a;
+  color: #ffffff;
+}
+.evalBtnX:hover {
+  background: #1e293b;
 }
 .evalBtnPrimary {
   background: #dc2626;
