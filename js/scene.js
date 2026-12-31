@@ -588,7 +588,29 @@ function makeClearLiquidMat(opacity = 0.28, tint = 0xffffff, doubleSide = false)
   });
 }
 
-export function createRealisticBeaker(scale = 1.0, role = 'beaker', label = 'ビーカー') {
+function createBeakerTagTexture(text, accentColor) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fffdf7';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(0, 0, 256, 22);
+  ctx.fillRect(0, 106, 256, 22);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 58px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 66);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const acidBeakerTagTex = createBeakerTagTexture('HCl', '#dc2626');
+const baseBeakerTagTex = createBeakerTagTexture('NaOH', '#2563eb');
+
+export function createRealisticBeaker(scale = 1.0, role = 'beaker', label = 'ビーカー', tagKind = null) {
   const group = new THREE.Group();
   const glassMat = makeBorosilicateMat(0xdbeafe, 0.28);
 
@@ -642,6 +664,18 @@ export function createRealisticBeaker(scale = 1.0, role = 'beaker', label = 'ビ
   );
   gradRing.position.y = 0.052;
 
+  const tagMat = new THREE.MeshStandardMaterial({
+    map: tagKind === 'base' ? baseBeakerTagTex : acidBeakerTagTex,
+    roughness: 0.55,
+    side: THREE.DoubleSide
+  });
+  const tagMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0430, 0.0430, 0.030, 28, 1, true, -0.62, 1.24),
+    tagMat
+  );
+  tagMesh.position.y = 0.056;
+  tagMesh.visible = tagKind === 'acid' || tagKind === 'base';
+
   const bodyMat = makeClearLiquidMat(0.28);
   const liqMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.04, 28), bodyMat);
   liqMesh.position.y = 0.031;
@@ -655,16 +689,24 @@ export function createRealisticBeaker(scale = 1.0, role = 'beaker', label = 'ビ
   liqMesh.visible = false;
   liqMesh.userData = { bodyMat };
 
-  wall.userData = { labRole: role, label };
-  spout.userData = { labRole: role, label };
-  gradRing.userData = { labRole: role, label };
-  group.add(wall, spout, gradRing, liqMesh);
-  group.userData = { liqMesh };
+  const ud = { labRole: role, role, label };
+  wall.userData = { ...ud };
+  spout.userData = { ...ud };
+  gradRing.userData = { ...ud };
+  tagMesh.userData = { ...ud };
+  group.add(wall, spout, gradRing, tagMesh, liqMesh);
+  group.userData = { liqMesh, tagMesh, tagMat };
   group.scale.setScalar(scale);
   return group;
 }
 
-export const handBeaker = createRealisticBeaker(0.85, 'hand_beaker', '手持ちビーカー');
+export const handBeaker = createRealisticBeaker(0.85, 'hand_beaker', '手持ちビーカー（タップで台に置く）', 'acid');
+handBeaker.traverse((obj) => {
+  if (obj.isMesh && obj.userData.labRole === 'hand_beaker') {
+    labClickableMeshes.push(obj);
+    clickableMeshes.push(obj);
+  }
+});
 const handBeakerLiqMat = makeClearLiquidMat(0.32);
 const handBeakerLiq = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.035, 24), handBeakerLiqMat);
 handBeakerLiq.position.y = 0.028;
@@ -682,11 +724,20 @@ handBeaker.visible = false;
 camera.add(handBeaker);
 scene.add(camera);
 
-export function syncHandBeakerLiquid(acidMl = 0, baseMl = 0) {
+export function syncHandBeakerLiquid(acidMl = 0, baseMl = 0, kind = null) {
   const vol = Math.max(acidMl, baseMl);
   handBeakerLiq.visible = vol > 0.05;
   handBeakerLiq.scale.set(1, THREE.MathUtils.clamp(vol / 25, 0.2, 1.5), 1);
   handBeakerLiqMat.color.setHex(0xffffff);
+  if (handBeaker.userData?.tagMesh && handBeaker.userData?.tagMat) {
+    if (kind === 'acid' || kind === 'base') {
+      handBeaker.userData.tagMat.map = kind === 'base' ? baseBeakerTagTex : acidBeakerTagTex;
+      handBeaker.userData.tagMat.needsUpdate = true;
+      handBeaker.userData.tagMesh.visible = true;
+    } else {
+      handBeaker.userData.tagMesh.visible = false;
+    }
+  }
 }
 
 function createRealisticErlenmeyer() {
@@ -1563,13 +1614,19 @@ function createReagentHoodContents(x, y, z) {
   baseWaste.position.set(0.86, 0, 0.16);
   group.add(acidWaste, baseWaste);
 
-  reagentBeakerMesh = createRealisticBeaker(0.85, 'reagent_beaker', '塩酸用ビーカー');
+  reagentBeakerMesh = createRealisticBeaker(0.85, 'reagent_beaker', '塩酸用ビーカー（タップして持つ）', 'acid');
   reagentBeakerMesh.position.set(-0.44, 0.014, 0.23);
   reagentBeakerMesh.visible = false;
+  reagentBeakerMesh.traverse((obj) => {
+    if (obj.isMesh && obj.userData.role === 'reagent_beaker') clickableMeshes.push(obj);
+  });
 
-  reagentNaohBeakerMesh = createRealisticBeaker(0.85, 'reagent_beaker_naoh', 'NaOH用ビーカー');
+  reagentNaohBeakerMesh = createRealisticBeaker(0.85, 'reagent_beaker_naoh', 'NaOH用ビーカー（タップして持つ）', 'base');
   reagentNaohBeakerMesh.position.set(0.26, 0.014, 0.23);
   reagentNaohBeakerMesh.visible = false;
+  reagentNaohBeakerMesh.traverse((obj) => {
+    if (obj.isMesh && obj.userData.role === 'reagent_beaker_naoh') clickableMeshes.push(obj);
+  });
 
   group.add(reagentBeakerMesh, reagentNaohBeakerMesh);
 
@@ -2188,7 +2245,7 @@ function createTitrationSetup(x, y, z) {
     }
   });
 
-  const beakerGroup = createRealisticBeaker(1.0, 'beaker', '塩酸用ビーカー（空）');
+  const beakerGroup = createRealisticBeaker(1.0, 'beaker', '塩酸用ビーカー（空）', 'acid');
   beakerGroup.traverse((obj) => {
     if (obj.isMesh && obj.userData.labRole === 'beaker') labClickableMeshes.push(obj);
   });
@@ -2196,7 +2253,7 @@ function createTitrationSetup(x, y, z) {
   beakerGroup.visible = false;
 
   const naohBeakerHomePos = new THREE.Vector3(-0.37, 0, 0.06);
-  const naohBeakerGroup = createRealisticBeaker(1.0, 'beaker_naoh', 'NaOH用ビーカー（空）');
+  const naohBeakerGroup = createRealisticBeaker(1.0, 'beaker_naoh', 'NaOH用ビーカー（空）', 'base');
   naohBeakerGroup.traverse((obj) => {
     if (obj.isMesh && obj.userData.labRole === 'beaker_naoh') labClickableMeshes.push(obj);
   });
