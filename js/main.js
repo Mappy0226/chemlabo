@@ -298,7 +298,6 @@ const ui = {
   reagentPanel: byId('reagentUI'),
   reagentTitle: byId('reagentTitle'),
   reagentHintText: byId('reagentHintText'),
-  backSelectBtn: byId('backSelectBtn'),
   meniscusBtn: byId('meniscusBtn'),
   exitReagentBtn: byId('exitReagentBtn'),
   pickAcidBtn: byId('pickAcidBtn'),
@@ -748,8 +747,6 @@ function updateReagentUI() {
     }
   }
 
-  if (ui.backSelectBtn) ui.backSelectBtn.style.display = tray ? 'inline-block' : 'none';
-  if (ui.meniscusBtn) {
     ui.meniscusBtn.style.display = tray ? 'inline-block' : 'none';
     ui.meniscusBtn.textContent = appState.isMeniscusView ? '通常視点に戻る' : '目盛りを水平に見る';
     ui.meniscusBtn.classList.toggle('active', appState.isMeniscusView);
@@ -2879,7 +2876,7 @@ function updatePlayerMovement(dt) {
     moveR += mobileCtrl.moveR;
   }
 
-  const baseEyeY = appState.isCrouching ? 1.15 : 1.55;
+  const baseEyeY = 1.55;
   const len = Math.hypot(moveF, moveR);
   if (len > 0) {
     if (len > 1) {
@@ -2890,7 +2887,7 @@ function updatePlayerMovement(dt) {
     const forwardZ = -Math.cos(yaw);
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
-    const speed = appState.isCrouching ? 1.5 : 2.6;
+    const speed = 2.6;
     const nx = camera.position.x + (forwardX * moveF + rightX * moveR) * speed * dt;
     const nz = camera.position.z + (forwardZ * moveF + rightZ * moveR) * speed * dt;
     const limitX = roomW / 2 - 0.55;
@@ -2902,7 +2899,7 @@ function updatePlayerMovement(dt) {
     const prevStep = Math.floor(walkBobPhase / Math.PI);
     walkBobPhase += dt * 9;
     if (Math.floor(walkBobPhase / Math.PI) !== prevStep) {
-      labSound.playFootstep(appState.isCrouching ? 0.45 : 0.85);
+      labSound.playFootstep(0.85);
     }
     camera.position.y = THREE.MathUtils.lerp(camera.position.y, baseEyeY + Math.sin(walkBobPhase) * 0.025, dt * 12);
   } else {
@@ -3845,14 +3842,6 @@ ui.closeVesselBarBtn?.addEventListener('click', () => {
 
 ui.pickAcidBtn?.addEventListener('click', () => focusReagentTray('acid'));
 ui.pickBaseBtn?.addEventListener('click', () => focusReagentTray('base'));
-ui.backSelectBtn?.addEventListener('click', () => {
-  appState.selectedTrayKey = null;
-  appState.isMeniscusView = false;
-  camera.position.set(reagentHoodPos.x, 1.48, reagentHoodPos.z + 1.05);
-  yaw = 0;
-  pitch = -0.35;
-  updateReagentUI();
-});
 ui.meniscusBtn?.addEventListener('click', () => {
   const key = appState.selectedTrayKey;
   const tray = key ? trays[key] : null;
@@ -3919,11 +3908,7 @@ for (const el of ui.drawerItems) {
 window.addEventListener('keydown', (e) => {
   if (teacherCutscene.active || arrestCutscene.active || evalCutscene.active) return;
   keys[e.code] = true;
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-    appState.isCrouching = true;
-  } else if (e.code === 'Space' && appState.activeMode === 'walk') {
-    appState.isCrouching = !appState.isCrouching;
-  } else if (e.code === 'Space' && appState.activeMode === 'titration' && appState.isBuretteZoom) {
+  if (e.code === 'Space' && appState.activeMode === 'titration' && appState.isBuretteZoom) {
     e.preventDefault();
     if (e.repeat) return;
     if (titrationState.valveTargetOpenness >= 0.05 || titrationState.valveOpenness >= 0.05) {
@@ -3956,9 +3941,6 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-    appState.isCrouching = false;
-  }
 });
 window.addEventListener('resize', () => {
   if (mobileCtrl) {
