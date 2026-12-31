@@ -721,11 +721,6 @@ function updateReagentUI() {
   ui.reagentPanel.style.display = isReagent ? 'block' : 'none';
   if (!isReagent) return;
 
-  const hasAnyBeaker = placedEquipment.beakerSize !== null || placedEquipment.beakerNaoh;
-  const holdingAnyBeaker = appState.heldVessel === 'beaker' || appState.heldVessel === 'beaker_naoh';
-  const anyBeakerOnReagent =
-    (placedEquipment.beakerSize !== null && appState.beakerLocation === 'reagent') ||
-    (placedEquipment.beakerNaoh && appState.naohBeakerLocation === 'reagent');
   const beakerTotal = getBeakerTotalMl();
   const key = appState.selectedTrayKey;
   const tray = key ? trays[key] : null;
@@ -747,18 +742,16 @@ function updateReagentUI() {
     }
   }
 
+  if (ui.meniscusBtn) {
     ui.meniscusBtn.style.display = tray ? 'inline-block' : 'none';
     ui.meniscusBtn.textContent = appState.isMeniscusView ? '通常視点に戻る' : '目盛りを水平に見る';
     ui.meniscusBtn.classList.toggle('active', appState.isMeniscusView);
   }
-  if (ui.placeVesselBtn) ui.placeVesselBtn.style.display = holdingAnyBeaker ? 'inline-block' : 'none';
   if (ui.discardModeBtn) {
     ui.discardModeBtn.style.display = beakerTotal > 0.05 || appState.isDiscardMode ? 'inline-block' : 'none';
     ui.discardModeBtn.classList.toggle('activeMode', appState.isDiscardMode);
   }
-  if (ui.bringBackBtn) {
-    ui.bringBackBtn.style.display = hasAnyBeaker && (anyBeakerOnReagent || holdingAnyBeaker) ? 'inline-block' : 'none';
-  }
+}
 
 function updateVesselActionBar() {
   if (!ui.vesselActionBar) return;
