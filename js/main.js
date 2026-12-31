@@ -759,7 +759,6 @@ function updateReagentUI() {
   if (ui.bringBackBtn) {
     ui.bringBackBtn.style.display = hasAnyBeaker && (anyBeakerOnReagent || holdingAnyBeaker) ? 'inline-block' : 'none';
   }
-}
 
 function updateVesselActionBar() {
   if (!ui.vesselActionBar) return;
