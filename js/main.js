@@ -464,38 +464,38 @@ function updateNextGuide() {
     detailHtml =
       `中央手前のドラフトに近づいて操作に入り、引き出しA・Bから必要な器具を設置します。<div style="margin-top:6px;">${badges}</div>`;
   } else if (!titrationState.prepared && volFlaskTotal <= 0.05 && beakerContents.acidMl <= 0.05) {
-    shortText = 'ビーカーを持って右の試薬保管庫で塩酸を計量する';
+    shortText = '塩酸を計量する';
     detailHtml =
-      'ビーカーを手に取り、右の試薬保管庫へ移動します。蓋を開けてスポイトで吸い、シリンダーで計量後にスポイトを戻し、<b>シリンダーを左へドラッグして傾け</b>ビーカーへ移します。';
+      'ビーカーを手に取り、試薬ドラフトへ移動します。塩酸をスポイトで吸い、シリンダーで計量後にシリンダーを傾けビーカーへ移します。';
   } else if (!titrationState.prepared && dilutionState.flaskAcidMl <= 0.05) {
-    shortText = '10mLホールピペットで塩酸を標線まで吸い、メスフラスコへ移す';
+    shortText = '塩酸をメスフラスコへ移す';
     detailHtml =
-      '<b>10mLホールピペット</b>をクリックし、<b>Sバルブ長押しで吸う／Eバルブ長押しで出す</b>で青い標線(10.0mL)に合わせます。その後<b>右へドラッグしてメスフラスコへ運び</b>、Eバルブ長押しで出し切ってください。';
-      '<b>10mLホールピペット</b>を掴み、上下ドラッグで青い標線(10.0mL)に合わせます。そのまま<b>右へドラッグしてメスフラスコへ運び</b>、長押しで出し切ってください。';
+      '10mLホールピペットを押し、Sバルブ長押しで吸う／Eバルブ長押しで出すで青い標線に合わせます。その後右へドラッグしてメスフラスコへ運び、Eバルブ長押しで出し切ってください。';
+      '10mLホールピペットを掴み、上下ドラッグで青い標線に合わせます。そのまま右へドラッグしてメスフラスコへ運び、長押しで出し切ってください。';
   } else if (!titrationState.prepared && volFlaskTotal < VOL_FLASK_TARGET_ML - 0.8) {
-    shortText = '右の蒸留水をドラッグで傾け、水平目線で標線(100mL)まで注ぐ';
+    shortText = '蒸留水を注ぐ';
     detailHtml =
-      'ドラフト右側の<b>蒸留水洗浄瓶をドラッグして傾ける</b>と、自動で標線の水平目線に切り替わります。凹メニスカスの底が青い標線（100mL）に合うまで注いでください。';
+      'ドラフト右側の蒸留水をドラッグして傾け、青い標線に合うまで注いでください。';
   } else if (!titrationState.prepared && !dilutionState.mixed) {
     shortText = '100mLメスフラスコをクリックして振り混ぜる';
     detailHtml =
       '標線まで蒸留水を加えたら、メスフラスコをクリックして溶液を均一に振り混ぜます。';
   } else if (!titrationState.prepared) {
-    shortText = '20mLホールピペットで希釈塩酸を標線まで吸い、マイヤーへ移す';
+    shortText = '希釈塩酸をマイヤーフラスコへ移す';
     detailHtml =
-      '<b>20mLホールピペット</b>をクリックし、<b>Sバルブ長押しで吸う／Eバルブ長押しで出す</b>で青い標線(20.0mL)に合わせます。その後<b>左へドラッグしてマイヤーフラスコへ運び</b>、Eバルブ長押しで出し切ってください。';
+      '20mLホールピペットをクリックし、Sバルブ長押しで吸う／Eバルブ長押しで出すで青い標線に合わせます。その後左へドラッグしてマイヤーフラスコへ運び、Eバルブ長押しで出し切ってください。';
   } else if (!titrationState.hasIndicator || !titrationState.stirrerOn) {
-    shortText = 'フェノールフタレインをドラッグで傾けて加え、スターラーをONにする';
+    shortText = 'フェノールフタレインを加え、スターラーをONにする';
     detailHtml =
-      '<b>P-Pボトルをドラッグして傾け</b>2〜3滴加え、スターラーをクリックして攪拌子を回転させます。';
+      'P-Pボトルをドラッグして傾け2〜3滴加え、スターラーを押して攪拌子を回転させます。';
   } else if (!titrationState.buretteFilled) {
-    shortText = 'NaOH用ビーカーでNaOHを計量し、漏斗をセットしてドラッグでビュレットへ注ぐ';
+    shortText = 'NaOHを計量し、ビュレットへ注ぐ';
     detailHtml =
-      'NaOH用ビーカーにNaOHを入れて持ち帰り、漏斗をクリックしてビュレット上部にセットした後、<b>NaOH用ビーカーをドラッグして傾ける</b>とビュレットに注げます。';
+      'NaOH用ビーカーにNaOHを入れて持ち帰り、漏斗を押してビュレット上部にセットした後、NaOH用ビーカーをドラッグして傾けるとビュレットに注げます。';
   } else {
     shortText = 'NaOHを滴下し、溶液の色が変化して消えなくなったら「先生を呼ぶ（終了）」を押す';
     detailHtml =
-      '漏斗を外してからコックをタップして滴下画面に入ります。画面を<b>下へドラッグして開く／上へドラッグして閉じる</b>操作で開度を微調整してください。<br>着水点のピンクが消えにくくなったらごくわずかに開いて1滴ずつ落とし、<b>溶液全体が淡いピンクに変化して消えなくなったら</b>「先生を呼ぶ（終了）」を押してください。';
+      '漏斗を外してからコックをタップして滴下画面に入ります。画面を下へドラッグして開く／上へドラッグして閉じる操作で開度を微調整してください。<br>着水点のピンクが消えにくくなったらごくわずかに開いて1滴ずつ落とし、溶液全体が淡いピンクに変化して消えなくなったら「先生を呼ぶ（終了）」を押してください。';
   }
 
   ui.nextGuideText.textContent = shortText;
@@ -837,7 +837,7 @@ function updateHoodPrompt() {
     ui.promptText.textContent = '自分のドラフトで滴定・希釈する';
     ui.modeBanner.style.display = 'block';
   } else if (distReagent < 1.8) {
-    ui.promptText.textContent = '試薬保管庫で計量・操作する';
+    ui.promptText.textContent = '試薬ドラフトで計量・操作する';
     ui.modeBanner.style.display = 'block';
   } else {
     ui.modeBanner.style.display = 'none';
@@ -1158,6 +1158,8 @@ function syncTitrationSetupVisuals() {
   u.volFlaskGroup.visible = hasVolFlask;
   u.pipette10Group.visible = hasPipette10;
   u.pipette20Group.visible = hasPipette20;
+  if (u.pipette10Plate) u.pipette10Plate.visible = hasPipette10;
+  if (u.pipette20Plate) u.pipette20Plate.visible = hasPipette20;
   u.ppGroup.visible = hasPp;
   u.pourFunnelGroup.visible = hasFunnel;
 
@@ -3106,7 +3108,6 @@ function handleTrayClick(trayKey, role) {
     tray.dropperState = 'holder';
     tray.dropperMl = 0;
     activeDropperKey = null;
-    showNotice(`${tray.name}スポイトをホルダーに戻しました。シリンダーを左へドラッグするとビーカーへ移せます。`);
   } else if (role === 'cylinder') {
     if (tray.dropperState !== 'holder' && tray.dropperMl > 0.05 && tray.dropperState !== 'cylinder') {
       tray.dropperState = 'cylinder';
@@ -3183,7 +3184,6 @@ function onPointerDown(e) {
           pipetteSession.dragging = false;
           pipetteSession.dragMode = null;
           pipetteSession.valveAction = null;
-          showMessage('横の E バルブを長押しして出し切ってください', 2.0);
           return;
         }
         if (hitRole === srcRole) {
@@ -3262,7 +3262,7 @@ function onPointerDown(e) {
           return;
         }
         if (beakerContents.acidMl <= 0.05) {
-          showNotice('ビーカーに塩酸が入っていません。試薬保管庫で塩酸を計量して持ってきてください。');
+          showNotice('ビーカーに塩酸が入っていません。試薬ドラフトで塩酸を計量して持ってきてください。');
           return;
         }
         if (appState.heldVessel === 'beaker') {
@@ -3394,7 +3394,7 @@ function onPointerDown(e) {
                 syncBeakerVisuals();
               }
               if (appState.naohBeakerLocation !== 'reagent') {
-                showNotice('NaOH用ビーカーを試薬保管庫に持ってきて置いてください。');
+                showNotice('NaOH用ビーカーを試薬ドラフトに持ってきて置いてください。');
                 return;
               }
             } else {
@@ -3408,7 +3408,7 @@ function onPointerDown(e) {
                 syncBeakerVisuals();
               }
               if (appState.beakerLocation !== 'reagent') {
-                showNotice('塩酸用ビーカーを自分のドラフトに置いたままです！持って試薬保管庫へ来てください。');
+                showNotice('塩酸用ビーカーを自分のドラフトに置いたままです！持って試薬ドラフトへ来てください。');
                 return;
               }
             }
@@ -3513,13 +3513,11 @@ function onPointerMove(e) {
           pipetteSession.dragging = false;
           pipetteSession.dragMode = null;
           pipetteSession.valveAction = null;
-          showMessage('メスフラスコにセット！横の E バルブを長押しして出し切ってください', 2.0);
         } else if (!isP10 && pipetteSession.carryPos.x < 0.13) {
           pipetteSession.stage = 'deliver';
           pipetteSession.dragging = false;
           pipetteSession.dragMode = null;
           pipetteSession.valveAction = null;
-          showMessage('マイヤーフラスコにセット！横の E バルブを長押しして出し切ってください', 2.0);
         }
       }
       return;
@@ -3834,8 +3832,8 @@ window.addEventListener('keydown', (e) => {
     if (appState.activeMode === 'drawer') setMode('titration');
     else if (appState.activeMode === 'titration' && (pipetteSession.active || appState.isBuretteZoom || isVolMeniscusView)) {
       exitDripView();
-      showMessage('自分のドラフトで滴定準備 / 右の試薬保管庫で計量');
-    } else if (appState.activeMode === 'reagent') exitReagentToWalk(false);
+    }
+    else if (appState.activeMode === 'reagent') exitReagentToWalk(false);
     else if (appState.activeMode !== 'walk') setMode('walk');
   } else if (e.code === 'Enter') {
     if (appState.activeMode === 'titration' && pipetteSession.active && pipetteSession.stage === 'draw') {
@@ -3904,7 +3902,6 @@ syncEquipmentPanelUI();
 syncTitrationSetupVisuals();
 updateNextGuide();
 setMode('walk');
-showMessage('自分のドラフトで滴定準備 / 右の試薬保管庫で計量');
 
 function animate() {
   requestAnimationFrame(animate);
