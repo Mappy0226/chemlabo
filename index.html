@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>3D化学実験室 - リアル試薬計量・希釈・中和滴定</title>
+  <title>3D化学実験室シミュレーター</title>
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="./mobile.css" />
 </head>
@@ -161,9 +161,13 @@
   </div>
 
   <div id="overlay">
-    <h1>化学実験室（ドラフト3×3・ビーカー運搬・100mL希釈・中和滴定）</h1>
-    <p>画面をクリックして一人称視点を開始します<br>塩酸・NaOHともにビーカーで計量して運び、ドラッグで傾けて移しながら100mL希釈・中和滴定を行います</p>
-    <button id="startBtn">実験室に入る</button>
+    <div class="overlayCard">
+      <div class="overlayBadge">中和滴定</div>
+      <h1>3D化学実験室シミュレーター</h1>
+      <p>試薬を計量して100mLに希釈し、淡いピンクの終点を目指しましょう</p>
+      <button id="startBtn">実験室に入る</button>
+      <div class="overlayNote">※ビーカーを運ぶときは他の人にぶつからないようご注意ください</div>
+    </div>
   </div>
 
   <script type="importmap">
