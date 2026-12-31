@@ -112,6 +112,72 @@ export function createVolFlaskMeniscusCapGeometry(volumeMl) {
   return geo;
 }
 
+const PIPETTE_INNER_PROFILES = {
+  10: [
+    [0.006, 0.0018],
+    [0.030, 0.0031],
+    [0.134, 0.0031],
+    [0.152, 0.0078],
+    [0.170, 0.0098],
+    [0.188, 0.0078],
+    [0.206, 0.0031],
+    [0.335, 0.0031]
+  ],
+  20: [
+    [0.006, 0.0018],
+    [0.030, 0.0036],
+    [0.105, 0.0036],
+    [0.132, 0.0143],
+    [0.168, 0.0183],
+    [0.204, 0.0143],
+    [0.230, 0.0036],
+    [0.335, 0.0036]
+  ]
+};
+
+export function getPipetteInnerRadius(capacityMl, y) {
+  const profile = capacityMl === 20 ? PIPETTE_INNER_PROFILES[20] : PIPETTE_INNER_PROFILES[10];
+  if (y <= profile[0][0]) return profile[0][1];
+  for (let i = 0; i < profile.length - 1; i++) {
+    const [y0, r0] = profile[i];
+    const [y1, r1] = profile[i + 1];
+    if (y <= y1) {
+      const t = (y - y0) / Math.max(0.0001, y1 - y0);
+      return r0 + (r1 - r0) * t;
+    }
+  }
+  return profile[profile.length - 1][1];
+}
+
+export function createPipetteLiquidGeometry(capacityMl, yTop) {
+  const profile = capacityMl === 20 ? PIPETTE_INNER_PROFILES[20] : PIPETTE_INNER_PROFILES[10];
+  const yBottom = profile[0][0];
+  const h = Math.max(yBottom + 0.003, Math.min(0.332, yTop));
+  const rSurface = getPipetteInnerRadius(capacityMl, h);
+  const depth = Math.min(0.0018, (h - yBottom) * 0.35, rSurface * 0.45);
+  const yRim = Math.min(0.335, h + depth);
+  const rRim = getPipetteInnerRadius(capacityMl, yRim);
+
+  const pts = [new THREE.Vector2(0, yBottom), new THREE.Vector2(profile[0][1], yBottom)];
+  for (const [py, pr] of profile) {
+    if (py > yBottom && py < yRim) {
+      pts.push(new THREE.Vector2(pr, py));
+    }
+  }
+  pts.push(new THREE.Vector2(rRim, yRim));
+
+  const steps = 10;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const r = rRim * (1 - t);
+    const y = h + (yRim - h) * Math.pow(1 - t, 2.4);
+    pts.push(new THREE.Vector2(r, y));
+  }
+  const geo = new THREE.LatheGeometry(pts, 24);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdbe4ee);
 scene.fog = new THREE.FogExp2(0xdbe4ee, 0.018);
@@ -1103,19 +1169,21 @@ function createVolumetricPipette(capacityMl, bandColor) {
 
   pipetter.add(lowerStem, bottomLip, bulb, upperStem, topLip, sideBranch, sideSmallBulb, sideTipLip, valveA, valveS, valveE);
 
-  const liqGeo = new THREE.CylinderGeometry(0.0032, 0.0032, 1, 10);
-  liqGeo.translate(0, 0.5, 0);
   const liq = new THREE.Mesh(
-    liqGeo,
-    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.62 })
+    createPipetteLiquidGeometry(capacityMl, 0.02),
+    new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.58,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
   );
-  liq.position.y = 0.02;
-  liq.scale.y = 0.001;
   liq.renderOrder = 1;
   liq.visible = false;
 
   const meniscusRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.0034, 0.0006, 8, 20),
+    new THREE.TorusGeometry(getPipetteInnerRadius(capacityMl, 0.02), 0.0006, 8, 24),
     new THREE.MeshBasicMaterial({ color: 0x0369a1, toneMapped: false })
   );
   meniscusRing.rotation.x = Math.PI / 2;
@@ -1132,7 +1200,7 @@ function createVolumetricPipette(capacityMl, bandColor) {
   hitMesh.userData = { labRole: role, label };
 
   group.add(body, markRing, band, pipetter, liq, meniscusRing, hitMesh);
-  group.userData = { liq, meniscusRing, bulb, valveA, valveS, valveE, markY };
+  group.userData = { liq, meniscusRing, bulb, valveA, valveS, valveE, markY, lastRenderedMl: -1 };
   return group;
 }
 
