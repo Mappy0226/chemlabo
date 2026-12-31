@@ -44,6 +44,8 @@ import {
   createMeniscusCapGeometry,
   createVolFlaskLiquidGeometry,
   createVolFlaskMeniscusCapGeometry,
+  getPipetteInnerRadius,
+  createPipetteLiquidGeometry,
   resetAllTrays,
   students,
   teacher,
@@ -95,7 +97,7 @@ let isVolMeniscusView = false;
 let activeDropperKey = null;
 let pointerDownPos = { x: 0, y: 0 };
 const ONE_DROP_ML = 0.05;
-const STOPCOCK_OPEN_DRAG_PX = 440;  // 開く方向（重め：1滴ずつ狙いやすい）
+const STOPCOCK_OPEN_DRAG_PX = 240;  // 開く方向（重め：1滴ずつ狙いやすい）
 const STOPCOCK_CLOSE_DRAG_PX = 240; // 閉じる方向（止めたいときに戻しやすい）
 let draggingStopcock = false;
 let stopcockDragStartY = 0;
@@ -1084,8 +1086,7 @@ function updateBuretteFlow(dt) {
   const u = titrationSetupGroup.userData;
   if (!u?.stopcockHandle) return;
 
-  const isClosing = titrationState.valveTargetOpenness < titrationState.valveOpenness;
-  const followRate = isClosing ? 9.0 : 5.0;
+  const followRate = 9.0;
   titrationState.valveOpenness = THREE.MathUtils.lerp(
     titrationState.valveOpenness,
     titrationState.valveTargetOpenness,
@@ -1241,16 +1242,26 @@ function syncTitrationSetupVisuals() {
   const syncPipette = (group, baseRole, ml, maxMl, drawLabel, deliverLabel) => {
     const liq = group.userData.liq;
     const ring = group.userData.meniscusRing;
-    const liqH = Math.max(0.001, (ml / maxMl) * 0.25);
-    if (liq) {
-      liq.visible = ml > 0.05;
-      liq.scale.y = liqH;
+    const showLiq = ml > 0.05;
+    const yTop = 0.02 + (ml / maxMl) * 0.25;
+    if (liq) liq.visible = showLiq;
+    if (ring) ring.visible = showLiq;
+    if (!showLiq) {
+      group.userData.lastRenderedMl = -1;
+    } else if (Math.abs(ml - (group.userData.lastRenderedMl ?? -1)) > 0.02) {
+      group.userData.lastRenderedMl = ml;
+      if (liq) {
+        liq.geometry.dispose();
+        liq.geometry = createPipetteLiquidGeometry(maxMl, yTop);
+      }
+      if (ring) {
+        const rTop = getPipetteInnerRadius(maxMl, yTop);
+        ring.geometry.dispose();
+        ring.geometry = new THREE.TorusGeometry(rTop, 0.0006, 8, 24);
+        ring.position.y = yTop;
+      }
     }
-    if (ring) {
-      ring.visible = ml > 0.05;
-      ring.position.y = 0.02 + liqH;
-    }
-    const label = ml > 0.05 ? `${deliverLabel}（現在 ${ml.toFixed(2)} / ${maxMl}mL）` : drawLabel;
+    const label = showLiq ? `${deliverLabel}（現在 ${ml.toFixed(2)} / ${maxMl}mL）` : drawLabel;
     group.traverse((obj) => {
       if (obj.isMesh && obj.userData.labRole === baseRole) {
         obj.userData.label = label;
